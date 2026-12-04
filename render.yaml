@@ -4,32 +4,9 @@ services:
     env: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    envVars:
-      # Render provides PORT; HOST defaults to 0.0.0.0
-      PORT: {{PORT}}
-      # No credit card required; these are optional overrides
-      # RR_JOBICY_API_URL: https://jobicy.com/api/jobs
-      # RR_REMOTEOK_API_URL: https://remoteok.com/api
-      # RR_WWR_RSS_URL: https://weworkremotely.com/remote-jobs.rss
-      # RR_ARBEITNOW_API_URL: https://www.arbeitnow.com/api/job-board-api
-      # CORS_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
-    # Free tier: dyno sleeps after 15 min of inactivity.
-    # We add a cron job (free) to keep it awake once per day.
-    cron:
-      - name: keep-awake
-        schedule: "0 9 * * *"  # 9 AM UTC daily
-        job: "curl -s -X GET https://remoterouter.onrender.com/api/health > /dev/null || true"
-    # Health check so Render knows the service is up.
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheck:
       httpPath: /api/health
       interval: 5m
       timeout: 30s
       retries: 2
-
-# Free tier note:
-# - No credit card required to sign up.
-# - Free dyno sleeps after 15 minutes of inactivity.
-# - One free cron job per day to keep the dyno awake.
-# - Monthly data transfer ~1GB (sufficient for job API traffic).
-# - No persistent storage; in-memory snapshot lost on restart (refetched on startup).
