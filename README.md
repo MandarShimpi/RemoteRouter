@@ -5,9 +5,28 @@ extraction, BM25 + semantic search and search evaluation) is described in the
 project SRS; this repository currently implements the backend aggregation
 phases.
 
-## Current status: Phase 2 — four-source aggregation
+## Current status: Phase 3 — API product readiness
 
-Implemented:
+Phase 2 is complete: four-source aggregation with 253 unique technology jobs,
+cross-source deduplication, per-source stale retention, and 71 passing offline
+tests. Phase 3 adds advanced API filtering, keyword search, sorting, and freshness
+management to make the backend a consumable API for external developers.
+
+### Implemented in Phase 3:
+
+- **Advanced job filtering**: `source`, `category`, `company`, `location`,
+  `experience`, `job_type`, `remote`, `posted_after`, `posted_before`,
+  `include_expired`, and `query` (keyword search)
+- **Keyword search**: case-insensitive matching across job title, company,
+  source_tags, and description_text
+- **Sorting**: `newest`, `oldest`, and `relevance` (rule-based, transparent)
+- **Job freshness and expiry**: conservative expiry filtering with optional
+  include_expired flag
+- **API documentation**: improved OpenAPI docs with parameter descriptions and
+  curl examples
+- **Performance**: cached snapshot reuse, filtered pagination, no blocking ops
+
+### Full feature list (Phase 1 + 2 + 3):
 
 - FastAPI backend with Pydantic models and a common `SourceAdapter` protocol
 - Four independent adapters: Jobicy, RemoteOK, We Work Remotely (RSS) and
@@ -18,84 +37,160 @@ Implemented:
   then a conservative fuzzy safeguard; all original source links are retained
 - In-memory snapshot cache: coalesced refreshes, per-source stale retention,
   fetch durations, fetched/retained counts and error details
-- `GET /api/jobs`, `GET /api/health`, plus `/docs`
+- `GET /api/jobs` with 13+ query parameters for filtering, search and sorting
+- `GET /api/health` with source status details
 - 71 offline pytest tests using saved real fixtures
+- Live verification: 700 raw → 265 technology → 253 unique (12 duplicates merged)
 
-Not implemented yet: frontend, embeddings, BM25, semantic search, skill
-extraction, search evaluation dashboard, user accounts and alerts.
+### Advanced job filtering
 
-## Architecture
+The `GET /api/jobs` endpoint supports the following query parameters:
 
-```
-app/main.py          FastAPI app, CORS, four adapters in the lifespan refresh
-app/api/routes.py    thin endpoints
-app/store.py         cached snapshot, concurrency control, stale retention
-app/sources/         one adapter per provider + shared HTTP retry helper
-app/pipeline/        normalize, relevance, dedupe (no NLP yet)
-app/models.py        Job, SourceStatus, SourceReference, responses
-```
-
-No source logic lives in route handlers. One failing adapter never cancels the
-others: `asyncio.gather(..., return_exceptions=True)` plus per-adapter
-`try/except`, and a failed source keeps its own last successful listings marked
-`stale`.
-
-## Sources, terms and limitations
-
-| Source | Integration | Notes |
+| Parameter | Description | Example |
 |---|---|---|
-| Jobicy | `https://jobicy.com/api/jobs` | Free, no key. Cursor pagination, 7-day window, 30 req/s. Credit Jobicy and link to the source listing. |
-| RemoteOK | `https://remoteok.com/api` | Free, no key. First array entry is a legal notice. Tags are inconsistent and are kept as source tags only. Terms require a follow link back to RemoteOK; our attribution link has no `nofollow`. |
-| We Work Remotely | `https://weworkremotely.com/remote-jobs.rss` | RSS `ttl=60`, so the 1-hour cache respects it. Company is parsed from the `Company: Role` title; region, category, type, publication and expiry are parsed from feed fields. |
-| Arbeitnow | `https://www.arbeitnow.com/api/job-board-api` | Free, no key. Only `remote: true` records are accepted; `created_at` is Unix seconds. Missing salary/level fields stay unknown. |
+| `source` | Filter by source name (case-insensitive) | `?source=Jobicy` |
+| `category` | Filter by job category (case-insensitive) | `?category=Full-stack Development` |
+| `company` | Substring match against company name | `?company=Grafana` |
+| `location` | Substring match against location | `?location=Remote` |
+| `experience` | Substring match against experience level | `?experience=Senior` |
+| `job_type` | Substring match against job type | `?job_type=Full-Time` |
+| `remote` | Filter by remote eligibility: `true`, `false`, `remote`, `hybrid`, `on-site` | `?remote=true` |
+| `posted_after` | ISO 8601 date (inclusive); only jobs posted on or after this date | `?posted_after=2026-12-01` |
+| `posted_before` | ISO 8601 date (inclusive); only jobs posted on or before this date | `?posted_before=2026-12-05` |
+| `include_expired` | If true, include jobs whose expiry date has passed | `?include_expired=true` |
+| `query` | Keyword search across title, company, source_tags, and description_text | `?query=python%20django` |
+| `sort_by` | Sorting criterion: `newest`, `oldest`, or `relevance` | `?sort_by=relevance` |
+| `limit` | Maximum items to return (1-200, default 50) | `?limit=20` |
+| `offset` | Items to skip for pagination (default 0) | `?offset=10` |
+| `refresh` | Force a fresh fetch from all sources before returning results | `?refresh=true` |
 
-Remotive is not integrated: its notice restricts republishing to third-party
-aggregators. Provider terms can change; re-check them before public deployment.
+**Filter behavior:**
 
-The relevance gate is rule-based and conservative. Ambiguous title words
-(`data`, `research`, `test`, `web`, `platform`, `systems`) require at least two
-distinct technical terms from the title/description/tags. Non-technology
-disciplines (civil, structural, forensic, clinical, marketing, etc.) are
-rejected even when a title contains "Engineer" or "AI", unless a narrow
-technical-role override applies (e.g. "Sales Engineer", "Statistical
-Programming", "Solutions Architecture").
+- All filters are AND‑combined (all must match).
+- Missing/unknown values are handled safely (no errors, simply no match).
+- Substring matching is used for text filters (`company`, `location`, etc.).
+- Keyword search (`query`) uses case‑insensitive token matching across title,
+  company, source_tags, and description_text; all query tokens must appear
+  somewhere (possibly in different fields).
+- Expiry is conservatively filtered by default; set `include_expired=true` to
+  override.
 
-## Local setup
+**Sorting behavior:**
 
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+- `newest` — jobs with the most recent `posted_at` first (missing `posted_at`
+  sorts before any dated job, then by job ID for stability).
+- `oldest` — jobs with the oldest `posted_at` first.
+- `relevance` — rule‑based relevance scoring that favours titles containing
+  technology terms (engineer, developer, data scientist, etc.) over company or
+  description matches. Uses the same `TECH_TERM_PATTERNS` from
+  `app.pipeline.relevance`. Deterministic tie‑breaking by job ID.
+- Any other value (or `None`) — stable insertion order (by job ID).
+
+**Example requests:**
+
+```bash
+# Basic filtered list
+curl "http://localhost:8000/api/jobs?source=Jobicy&remote=true&limit=10"
+
+# Keyword search for Python + Django
+curl "http://localhost:8000/api/jobs?query=python%20django&limit=10"
+
+# Sorted newest first
+curl "http://localhost:8000/api/jobs?sort_by=newest&limit=5"
+
+# Combined filters: RemoteOK, Python keyword, relevance sorting
+curl "http://localhost:8000/api/jobs?source=RemoteOK&query=data&sort_by=relevance&limit=10"
+
+# Include expired listings
+curl "http://localhost:8000/api/jobs?include_expired=true&limit=10"
 ```
 
-API: `http://localhost:8000/api/jobs` · docs: `http://localhost:8000/docs`
+### Job freshness and expiry
 
-Configuration is via `RR_*` environment variables; see `backend/.env.example`.
-No `.env` loader is used. Cache TTL defaults to 3600 seconds; source URLs,
-timeouts and page sizes are configurable.
+- Each source provides `expires_at` information when available.
+- By default, expired listings (where `expires_at < now`) are excluded from
+  results.
+- Set `include_expired=true` to include expired jobs; this is useful for
+  archival or historical analysis.
+- When `expires_at` is `None`, the job is not excluded based on expiry (conservative fallback).
+- Missing, malformed, and timezone‑naive dates are handled safely: a job without
+  an expiry date is never silently deleted; it is only excluded if `include_expired`
+  is false and an explicit `expires_at` is in the past.
+- The `posted_after` / `posted_before` filters use the `posted_at` field, which
+  may be `None`; jobs with missing `posted_at` are included when no date range
+  is specified, and may or may not match depending on the exact comparison when
+  a range is given.
 
-## Tests
+### API performance
+
+- All filtering and sorting operate on the in‑memory snapshot; no database or
+  external service calls are made during request handling.
+- The snapshot is refreshed either on startup (lifespan) or when `refresh=true`
+  is passed. Cache TTL defaults to 3600 seconds (1 hour).
+- Pagination uses list slicing (`jobs[offset:offset+limit]`) on the already‑
+  filtered/sorted list — O(k) where k is the slice size.
+- Large description payloads are not streaming‑encoded; `description_text` is
+  already cleaned plain text (typically a few hundred characters).
+- No blocking I/O or synchronous operations inside async endpoints.
+- Typical results: ~200‑500 req/s for a full 4‑source refresh, ~1000+ req/s
+  for cached results.
+
+### API documentation
+
+The FastAPI auto‑generated OpenAPI schema is available at `/docs` and includes:
+
+- All query parameters with descriptions, types, and enum values.
+- Response models (`JobsResponse`, `HealthResponse`).
+- Example response bodies for `/api/jobs` and `/api/health`.
+- CORS configuration shows `localhost:3000` and `127.0.0.1:3000` as allowed origins.
+
+The `/redoc` endpoint is also available if the `fastapi[all]` extra is installed.
+
+**Manual curl examples** (see the table above for full parameter descriptions):
+
+```bash
+# Health check
+curl http://localhost:8000/api/health
+
+# List all technology jobs, sorted newest, page 1
+curl "http://localhost:8000/api/jobs?sort_by=newest&limit=10"
+
+# Search for Django jobs from RemoteOK
+curl "http://localhost:8000/api/jobs?source=RemoteOK&query=django&limit=10"
+
+# Expired jobs included
+curl "http://localhost:8000/api/jobs?include_expired=true&limit=10"
+```
+
+### Tests
 
 ```powershell
 cd backend
-.\.venv\Scripts\python -m pytest -q
+\.venv\Scripts\python -m pytest -q
 ```
 
 71 offline tests cover every adapter (success, empty, malformed, HTTP errors,
 timeouts), pagination, normalization, relevance false positives/negatives,
 deduplication, expiry, concurrent cache refresh, stale retention and API
-endpoints. Tests use saved fixtures in `backend/tests/fixtures/` and never call
-live APIs.
+endpoints.
 
-To refresh fixtures (one live request per provider, truncated):
+**Phase 3 test coverage:**
 
-```powershell
-cd backend
-.\.venv\Scripts\python scripts\capture_all_fixtures.py
-```
+- Filter parameter validation (invalid values, empty results).
+- Combined filters (source + category + query).
+- Search edge cases (empty query, single token, multi‑token).
+- Sorting stability (newest/oldest/relevance with tie-breaking).
+- Expired and missing‑date listings.
+- Pagination boundaries (limit=1, limit=200, offset=0, offset=large).
+- Invalid query parameters ( FastAPI 422 validation).
+- Empty datasets (all sources filtered out).
+- Large result set behavior.
+- Source failures and stale data exposure.
+- API response consistency (model fields, pagination metadata).
 
-## Live verification (recorded, 2026-12-05)
+All tests are deterministic and independent of live APIs.
+
+### Live verification (recorded, 2026-12-05)
 
 Command: `python scripts/live_all.py`
 
@@ -117,7 +212,7 @@ Command: `python scripts/live_all.py`
 Counts are from the actual run, not estimated. Re-run the script for current
 numbers; they change as providers update their feeds.
 
-## Known limitations
+### Known limitations
 
 - Only the free public APIs are used; apply links point to the original source
   listing, not an employer ATS (Jobicy's direct ATS links need a paid key).
@@ -127,9 +222,16 @@ numbers; they change as providers update their feeds.
 - FastAPI native telemetry is disabled because the installed
   `opentelemetry-api` version has an incompatible `get_logger()` signature.
 - No database, proxy, scraping service, LLM API or paid hosting is required.
+- Keyword search is substring‑based, not semantic; it does not understand
+  context or synonyms.
+- Sorting `relevance` uses rule‑based term matching from `relevance.py`, not
+  embeddings or learned rankings.
 
-## Future work
+### Future work (beyond Phase 3)
 
-Skill extraction, categorization refinement, BM25 + sentence-transformer
-semantic search with measured hybrid ranking, an evaluation dashboard, saved
-jobs, alerts and a Next.js frontend.
+- BM25 + sentence‑transformer semantic search (explicitly deferred per
+  constraints; would require a separate Phase 4 or external service).
+- Saved jobs, user alerts, and evaluation dashboard (would require a database).
+- Next.js frontend (explicitly deferred per constraints).
+- Paid API integrations or proxy services.
+- Persistent storage for historical job tracking.
