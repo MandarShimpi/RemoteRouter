@@ -364,6 +364,36 @@ A concise README section for initial testers (5–10 users, ideally students/dev
   - Known limitations.
 - No credentials or sensitive environment variables are published.
 
+
+
+## Keeping the Dyno Awake with External Cron
+
+To prevent the Render free dyno from sleeping during periods of inactivity, we recommend using an external cron job service.
+
+### Recommended: cron-jobs.org
+
+[cron-jobs.org](https://cron-jobs.org) is a free service that requires no credit card to use. It can be used to keep the Render dyno awake by hitting the health endpoint periodically.
+
+**Setup steps:**
+
+1. Create a free account at [cron-jobs.org](https://cron-jobs.org).
+2. Add a new cron job with the following settings:
+   - **URL**: https://<your-service>.onrender.com/api/health
+   - **Interval**: Every 10-15 minutes (e.g., \*/15 * * * \).
+   - **Method**: GET (default).
+3. The cron job will periodically hit the \/api/health\ endpoint, keeping the dyno awake and preventing it from sleeping.
+
+**Alternative services:**
+- [UptimeRobot](https://uptimerobot.com/) (free tier available)
+- [Pingdom](https://www.pingdom.com/) (free tier available)
+
+**Why this matters:**
+
+- The Render free tier dyno sleeps after approximately 15 minutes of inactivity.
+- When the dyno sleeps, the next request triggers a full refresh from all four job sources, which takes several seconds.
+- By keeping the dyno awake, we ensure that \/api/jobs\ returns cached results almost immediately.
+- This also improves the experience for the first user who visits the site after a period of inactivity.
+
 ### 9. Final report
 
 1. **Hosting providers evaluated** — Render, PythonAnywhere, Railway, Hugging Face Spaces, Fly.io.
