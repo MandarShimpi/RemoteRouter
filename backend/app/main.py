@@ -1,8 +1,9 @@
-"""FastAPI application entry point for Phase 1 (data layer only)."""
+"""FastAPI application entry point for Phases 1–3 (remote job aggregator)."""
 
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -16,24 +17,25 @@ from app.sources.remoteok import RemoteOKAdapter
 from app.sources.wwr import WWRAdapter
 from app.store import JobStore
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
-settings = get_settings()
+
+def get_settings() -> Settings:
+    return Settings.from_env()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     store = JobStore(
-        settings,
+        get_settings(),
         [
-            JobicyAdapter(settings),
-            RemoteOKAdapter(settings),
-            WWRAdapter(settings),
-            ArbeitnowAdapter(settings),
+            JobicyAdapter(get_settings()),
+            RemoteOKAdapter(get_settings()),
+            WWRAdapter(get_settings()),
+            ArbeitnowAdapter(get_settings()),
         ],
     )
-    app.state.settings = settings
+    app.state.settings = get_settings()
     app.state.store = store
     try:
         await store.refresh()
@@ -42,10 +44,14 @@ async def lifespan(app: FastAPI):
     yield
 
 
+# Host: 0.0.0.0 for Docker/Render; port from PORT env var (Render provides it)
+host = os.getenv("HOST", "0.0.0.0")
+port = int(os.getenv("PORT", "8000"))
+
 app = FastAPI(
     title="RemoteRouter API",
     version="0.1.0",
-    description="Remote technology job discovery — Phase 1 data layer.",
+    description="Remote technology job discovery — Phase 1, 2, 3 data layer.",
     lifespan=lifespan,
     # Native logging is disabled: the installed opentelemetry-api version has an
     # incompatible get_logger() signature. We don't need request telemetry here.
@@ -53,8 +59,19 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=list(settings.cors_origins),
+    # Production CORS: allow the rendered URL and localhost for dev.
+    # In production Render injects the dyno URL; we fall back to localhost only.
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ],
     allow_methods=["GET"],
     allow_headers=["*"],
 )
 app.include_router(router, prefix="/api")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host=host, port=port)

@@ -1,0 +1,10 @@
+# Docker ignore for RemoteRouter
+# See https://docs.docker.com/engine/reference/builder/dockerignore/
+
+venv/
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+docker-entrypoint*
+.env.example
