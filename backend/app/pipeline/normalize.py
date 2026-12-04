@@ -16,15 +16,30 @@ from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 
-from app.models import Job, Salary
+from app.models import Job, Salary, utcnow
 
 logger = logging.getLogger(__name__)
+
+MOJIBAKE_MARKERS = ("Ã", "Â", "â€", "â\x80", "\x80", "\x93", "\x94")
+
+
+def fix_mojibake(text: str) -> str:
+    """Repair common UTF-8-as-Latin-1 corruption seen in RemoteOK feeds."""
+    if not any(marker in text for marker in MOJIBAKE_MARKERS):
+        return text
+    try:
+        fixed = text.encode("latin-1", "ignore").decode("utf-8", "ignore")
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return text
+    before = sum(text.count(marker) for marker in MOJIBAKE_MARKERS)
+    after = sum(fixed.count(marker) for marker in MOJIBAKE_MARKERS)
+    return fixed if fixed and after < before else text
 
 
 def clean_text(value: Any) -> str:
     if value is None:
         return ""
-    text = html_module.unescape(str(value))
+    text = fix_mojibake(html_module.unescape(str(value)))
     text = text.replace("\xa0", " ").replace("\u200b", "")
     return re.sub(r"\s+", " ", text).strip()
 
@@ -78,12 +93,20 @@ def parse_datetime(value: Any) -> datetime | None:
 
 # Direct taxonomy mappings only. Ambiguous display names stay "Other Technology"
 # until the categorization stage in Phase 3.
-JOBICY_CATEGORY_MAP = {
+SOURCE_CATEGORY_MAP = {
     "data science & analytics": "Data Science",
+    "data science": "Data Science",
     "devops & infrastructure": "DevOps / Cloud",
+    "devops": "DevOps / Cloud",
     "cybersecurity": "Cybersecurity",
     "qa & testing": "QA / Testing",
+    "full-stack programming": "Full-stack Development",
+    "backend programming": "Backend Development",
+    "frontend programming": "Frontend Development",
 }
+
+# Kept for compatibility with Phase 1 imports/tests.
+JOBICY_CATEGORY_MAP = SOURCE_CATEGORY_MAP
 
 JOBICY_LEVEL_MAP = {
     "entry-level": "Entry level",
@@ -96,12 +119,22 @@ JOBICY_LEVEL_MAP = {
 }
 
 
-def _map_category(raw: Any) -> str:
+def map_source_category(raw: Any) -> str:
+    """Map a source taxonomy label directly; never guess an ambiguous role."""
     for name in raw if isinstance(raw, list) else [raw]:
         key = clean_text(name).lower()
-        if key in JOBICY_CATEGORY_MAP:
-            return JOBICY_CATEGORY_MAP[key]
+        if key in SOURCE_CATEGORY_MAP:
+            return SOURCE_CATEGORY_MAP[key]
     return "Other Technology"
+
+
+_map_category = map_source_category
+
+
+def is_expired(job: Job, *, now: datetime | None = None) -> bool:
+    if job.expires_at is None:
+        return False
+    return job.expires_at < (now or utcnow())
 
 
 def _map_experience(raw: Any) -> str | None:

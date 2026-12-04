@@ -1,9 +1,10 @@
-"""Adapter contract and shared HTTP retry logic."""
+"""Adapter contract, per-fetch metrics and shared HTTP retry logic."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
@@ -20,8 +21,15 @@ class AdapterError(RuntimeError):
     """Raised when a source cannot be fetched or parsed."""
 
 
+@dataclass
+class SourceFetchMetrics:
+    fetched_count: int = 0  # raw records seen before validation/relevance
+    retained_count: int = 0  # normalized jobs returned by the adapter
+
+
 class SourceAdapter(Protocol):
     name: str
+    last_metrics: SourceFetchMetrics | None
 
     async def fetch(self, client: httpx.AsyncClient) -> list[Job]: ...
 
@@ -49,16 +57,15 @@ def parse_retry_after(value: str | None, default: float = 1.0) -> float:
     return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
 
 
-async def fetch_json_with_retry(
+async def _request_with_retry(
     client: httpx.AsyncClient,
     url: str,
     *,
-    params: dict[str, Any],
+    params: dict[str, Any] | None,
     settings: Settings,
-) -> dict[str, Any]:
-    """GET JSON with bounded retries; honor Retry-After for 429/5xx."""
-    headers = {"Accept": "application/json", "User-Agent": settings.user_agent}
-
+    headers: dict[str, str],
+) -> httpx.Response:
+    """GET with bounded retries; honor Retry-After for 429/5xx."""
     for attempt in range(settings.max_retries + 1):
         try:
             response = await client.get(url, params=params, headers=headers)
@@ -79,13 +86,49 @@ async def fetch_json_with_retry(
 
         if not response.is_success:
             raise AdapterError(f"HTTP {response.status_code}")
-
-        try:
-            data = response.json()
-        except ValueError as exc:
-            raise AdapterError(f"invalid JSON: {exc}") from exc
-        if not isinstance(data, dict):
-            raise AdapterError("JSON response is not an object")
-        return data
+        return response
 
     raise AdapterError("fetch exhausted retries")
+
+
+async def fetch_json_with_retry(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    params: dict[str, Any] | None = None,
+    settings: Settings,
+    expected_type: type = dict,
+    extra_headers: dict[str, str] | None = None,
+) -> Any:
+    """GET JSON with bounded retries. Defaults to a JSON object response."""
+    headers = {"Accept": "application/json", "User-Agent": settings.user_agent}
+    if extra_headers:
+        headers.update(extra_headers)
+    response = await _request_with_retry(
+        client, url, params=params, settings=settings, headers=headers
+    )
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise AdapterError(f"invalid JSON: {exc}") from exc
+    if not isinstance(data, expected_type):
+        raise AdapterError(f"JSON response is not {expected_type.__name__}")
+    return data
+
+
+async def fetch_text_with_retry(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    params: dict[str, Any] | None = None,
+    settings: Settings,
+    extra_headers: dict[str, str] | None = None,
+) -> str:
+    """GET text/XML with the same bounded retry behavior."""
+    headers = {"Accept": "application/rss+xml, application/xml, text/xml", "User-Agent": settings.user_agent}
+    if extra_headers:
+        headers.update(extra_headers)
+    response = await _request_with_retry(
+        client, url, params=params, settings=settings, headers=headers
+    )
+    return response.text

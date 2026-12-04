@@ -21,6 +21,31 @@ def test_non_technology_roles_are_rejected():
         assert not is_technology_relevant(title, "Python, Docker, AWS"), title
 
 
+def test_ambiguous_title_false_positives_are_rejected():
+    for title in (
+        "Data Entry Specialist",
+        "Research Coordinator",
+        "Test Proctor",
+        "Web Content Analyst",
+        "Senior Medical Monitor",
+        "AI Financial Advisory Intern",
+        "Senior Civil/Structural Forensic Engineer",
+        "Underground Transmission Engineer - U.S. Remote",
+        "Capture Manager, US Law Enforcement",
+        "Strategic Compensation & Total Rewards Analyst",
+    ):
+        # Even with a single technical word in the description these must not
+        # be accepted: ambiguous title terms are not evidence on their own.
+        assert not is_technology_relevant(title, "Uses Python and Excel"), title
+
+
+def test_ambiguous_titles_need_two_distinct_technical_terms():
+    assert not is_technology_relevant("Data Analyst", "We use Excel")
+    assert is_technology_relevant("Data Analyst", "We use Python and PostgreSQL")
+    assert not is_technology_relevant("Systems Analyst", "Uses Kubernetes")
+    assert is_technology_relevant("Systems Analyst", "Uses Kubernetes and Docker")
+
+
 def test_technology_titles_are_kept():
     for title in (
         "Staff AI Engineer - Grafana AI/ML | United Kingdom | Remote",
@@ -52,9 +77,15 @@ def test_source_tags_can_supply_evidence():
     assert is_technology_relevant("Mystery Role", "", ["Python", "PostgreSQL"])
 
 
-def test_real_fixture_yields_three_technology_listings(jobicy_payload):
-    titles = [clean_text(row["jobTitle"]) for row in jobicy_payload["jobs"]]
-    assert sum(is_technology_relevant(title) for title in titles) == 3
+def test_real_fixture_yields_five_technology_listings(jobicy_payload):
+    kept = [
+        row
+        for row in jobicy_payload["jobs"]
+        if is_technology_relevant(
+            clean_text(row["jobTitle"]), html_to_text(row.get("jobDescription"))
+        )
+    ]
+    assert len(kept) == 5
 
     normalized = [
         normalize_jobicy(row, fetched_at=utcnow()) for row in jobicy_payload["jobs"]
@@ -69,6 +100,8 @@ def test_real_fixture_yields_three_technology_listings(jobicy_payload):
         "jobicy:167406",
         "jobicy:167194",
         "jobicy:167184",
+        "jobicy:166983",
+        "jobicy:166969",
     }
 
 

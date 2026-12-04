@@ -31,6 +31,23 @@ def settings() -> Settings:
 
 
 @pytest.fixture
+def remoteok_payload() -> list:
+    path = Path(__file__).parent / "fixtures" / "remoteok_sample.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def arbeitnow_payload() -> dict:
+    path = Path(__file__).parent / "fixtures" / "arbeitnow_sample.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def wwr_xml() -> str:
+    return (Path(__file__).parent / "fixtures" / "wwr_sample.xml").read_text(encoding="utf-8")
+
+
+@pytest.fixture
 def sample_job(jobicy_payload: dict):
     # Use a genuine technology listing rather than the brand-design records
     # that the relevance gate now rejects.

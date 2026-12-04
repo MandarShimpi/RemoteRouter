@@ -21,8 +21,7 @@ async def test_fetch_normalizes_real_fixture(settings, jobicy_payload):
         jobs = await JobicyAdapter(settings).fetch(client)
 
     assert route.called
-    # The fixture contains 2 brand-design records; only 3 listings are tech.
-    assert len(jobs) == 3
+    assert len(jobs) == 5
     assert not any("designer" in job.title.casefold() for job in jobs)
     job = next(job for job in jobs if job.id == "jobicy:167406")
     assert job.title == "Staff AI Engineer - Grafana AI/ML | United Kingdom | Remote"
@@ -70,7 +69,7 @@ async def test_retries_on_429_with_retry_after(settings, jobicy_payload):
         jobs = await JobicyAdapter(retry_settings).fetch(client)
 
     assert route.call_count == 2
-    assert len(jobs) == 3
+    assert len(jobs) == 5
 
 
 @respx.mock
@@ -88,7 +87,7 @@ async def test_retries_on_429_with_http_date(settings, jobicy_payload):
         jobs = await JobicyAdapter(retry_settings).fetch(client)
 
     assert route.call_count == 2
-    assert len(jobs) == 3
+    assert len(jobs) == 5
 
 
 @respx.mock
@@ -124,7 +123,7 @@ async def test_cursor_pagination(settings, jobicy_payload):
 
     assert route.call_count == 2
     assert route.calls[1].request.url.params.get("cursor") == "next-page"
-    assert len(jobs) == 4
+    assert len(jobs) == 6
     assert any(job.id == "jobicy:999999" for job in jobs)
 
 

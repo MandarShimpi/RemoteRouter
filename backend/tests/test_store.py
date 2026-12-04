@@ -2,6 +2,7 @@ import asyncio
 from datetime import timedelta
 
 from app.models import JobsSnapshot, SourceStatus, utcnow
+from app.sources.base import SourceFetchMetrics
 from app.store import JobStore
 from tests.conftest import make_snapshot
 
@@ -22,6 +23,19 @@ class FailingAdapter:
 
     async def fetch(self, client):
         raise RuntimeError(self.message)
+
+
+class MetricsAdapter:
+    def __init__(self, jobs, name, fetched_count=None):
+        self.jobs = jobs
+        self.name = name
+        self.last_metrics = SourceFetchMetrics(
+            fetched_count=fetched_count if fetched_count is not None else len(jobs),
+            retained_count=len(jobs),
+        )
+
+    async def fetch(self, client):
+        return self.jobs
 
 
 class CountingAdapter:
@@ -177,3 +191,82 @@ async def test_failed_source_without_previous_data_is_not_stale(settings):
     assert status.job_count == 0
     assert status.last_success_at is None
     assert snapshot.stale is False
+
+
+async def test_store_deduplicates_across_sources(settings, sample_job):
+    duplicate = sample_job.model_copy(
+        update={
+            "id": "remoteok:same",
+            "source": "RemoteOK",
+            "source_url": "https://remoteok.com/remote-jobs/same",
+            "apply_url": "https://remoteok.com/remote-jobs/same",
+        }
+    )
+    store = JobStore(
+        settings,
+        [
+            MetricsAdapter([sample_job], "Jobicy"),
+            MetricsAdapter([duplicate], "RemoteOK"),
+        ],
+    )
+
+    snapshot = await store.refresh()
+
+    assert len(snapshot.jobs) == 1
+    assert snapshot.duplicates_removed == 1
+    assert {ref.source for ref in snapshot.jobs[0].also_sources} == {"Jobicy", "RemoteOK"}
+
+
+async def test_store_reports_source_observability(settings, sample_job):
+    success = MetricsAdapter([sample_job], "Jobicy", fetched_count=20)
+    failure = FailingAdapter(name="RemoteOK")
+    store = JobStore(settings, [success, failure])
+
+    snapshot = await store.refresh()
+
+    statuses = {status.source: status for status in snapshot.sources}
+    assert statuses["Jobicy"].fetched_count == 20
+    assert statuses["Jobicy"].retained_count == 1
+    assert statuses["Jobicy"].duration_ms is not None
+    assert statuses["Jobicy"].last_success_at is not None
+    assert statuses["RemoteOK"].ok is False
+    assert "boom" in (statuses["RemoteOK"].error or "")
+    assert statuses["RemoteOK"].duration_ms is not None
+
+
+async def test_four_sources_partial_failure_keeps_only_failed_source_stale(settings, sample_job):
+    jobs = {
+        "Jobicy": sample_job,
+        "RemoteOK": sample_job.model_copy(update={"id": "remoteok:1", "source": "RemoteOK", "source_url": "https://remoteok.com/1", "title": "RemoteOK Backend Engineer", "company": "RemoteOK Co"}),
+        "We Work Remotely": sample_job.model_copy(update={"id": "wwr:1", "source": "We Work Remotely", "source_url": "https://weworkremotely.com/1", "title": "WWR Frontend Engineer", "company": "WWR Co"}),
+        "Arbeitnow": sample_job.model_copy(update={"id": "arbeitnow:1", "source": "Arbeitnow", "source_url": "https://arbeitnow.com/1", "title": "Arbeitnow Data Engineer", "company": "Arbeitnow Co"}),
+    }
+    previous = JobsSnapshot(
+        jobs=list(jobs.values()),
+        sources=[
+            SourceStatus(source=name, ok=True, job_count=1, fetched_at=utcnow())
+            for name in jobs
+        ],
+        fetched_at=utcnow(),
+    )
+    store = JobStore(
+        settings,
+        [
+            MetricsAdapter([jobs["Jobicy"]], "Jobicy"),
+            FailingAdapter(name="RemoteOK"),
+            MetricsAdapter([jobs["We Work Remotely"]], "We Work Remotely"),
+            MetricsAdapter([jobs["Arbeitnow"]], "Arbeitnow"),
+        ],
+    )
+    store._snapshot = previous
+
+    snapshot = await store.refresh(force=True)
+
+    statuses = {status.source: status for status in snapshot.sources}
+    assert statuses["RemoteOK"].ok is False
+    assert statuses["RemoteOK"].stale is True
+    assert statuses["RemoteOK"].last_success_at is not None
+    assert all(statuses[name].ok for name in ("Jobicy", "We Work Remotely", "Arbeitnow"))
+    assert not any(statuses[name].stale for name in ("Jobicy", "We Work Remotely", "Arbeitnow"))
+    assert any(job.id == "remoteok:1" for job in snapshot.jobs)
+    assert snapshot.stale is True

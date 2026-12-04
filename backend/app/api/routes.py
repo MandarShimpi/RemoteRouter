@@ -20,6 +20,9 @@ async def health(request: Request) -> HealthResponse:
         fetched_at=snapshot.fetched_at if snapshot else None,
         stale=snapshot.stale if snapshot else False,
         embeddings=False,  # enabled in Phase 3
+        sources_total=len(snapshot.sources) if snapshot else 0,
+        sources_ok=sum(status.ok for status in snapshot.sources) if snapshot else 0,
+        sources_stale=sum(status.stale for status in snapshot.sources) if snapshot else 0,
     )
 
 
@@ -51,4 +54,5 @@ async def list_jobs(
         sources=snapshot.sources,
         fetched_at=snapshot.fetched_at,
         stale=snapshot.stale,
+        duplicates_removed=snapshot.duplicates_removed,
     )

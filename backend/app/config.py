@@ -29,6 +29,9 @@ def _float_env(name: str, default: float) -> float:
 @dataclass(frozen=True)
 class Settings:
     jobicy_api_url: str = "https://jobicy.com/api/jobs"
+    remoteok_api_url: str = "https://remoteok.com/api"
+    wwr_rss_url: str = "https://weworkremotely.com/remote-jobs.rss"
+    arbeitnow_api_url: str = "https://www.arbeitnow.com/api/job-board-api"
     # "admin" is Jobicy's DevOps & Infrastructure slug. Design slugs were
     # removed: they returned brand/motion roles, not technology roles. Taxonomy
     # alone is still not trusted - pipeline/relevance.py gates every listing.
@@ -50,6 +53,9 @@ class Settings:
     def from_env(cls) -> "Settings":
         return cls(
             jobicy_api_url=os.getenv("RR_JOBICY_API_URL", cls.jobicy_api_url),
+            remoteok_api_url=os.getenv("RR_REMOTEOK_API_URL", cls.remoteok_api_url),
+            wwr_rss_url=os.getenv("RR_WWR_RSS_URL", cls.wwr_rss_url),
+            arbeitnow_api_url=os.getenv("RR_ARBEITNOW_API_URL", cls.arbeitnow_api_url),
             jobicy_industries=os.getenv("RR_JOBICY_INDUSTRIES", cls.jobicy_industries),
             jobicy_count=_int_env("RR_JOBICY_COUNT", cls.jobicy_count),
             jobicy_max_pages=_int_env("RR_JOBICY_MAX_PAGES", cls.jobicy_max_pages),

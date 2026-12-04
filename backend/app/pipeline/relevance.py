@@ -1,10 +1,15 @@
-"""Explicit technology-relevance gate for taxonomy-broad job feeds.
+"""Explicit technology-relevance gate for broad job feeds.
 
-Jobicy's industry filter is helpful but not sufficient: a "Creative & Design"
-or "Software Engineering" feed can still contain brand, sales or marketing
-roles. This module applies a controlled, inspectable rule set so non-technology
-listings never enter the job store. It is intentionally rule-based (no NLP) so
-the decision can be explained and tested.
+Taxonomy and a few keywords are not enough: feeds routinely contain data entry,
+research coordination, test proctoring and web content roles. This module uses
+a conservative, inspectable rule set with no LLM or paid API:
+
+1. Obvious non-technology role titles are rejected unless they also name a
+   strong technology role ("Sales Engineer" is kept).
+2. Strong technical titles are accepted outright.
+3. Ambiguous words (data, research, test, web, platform, systems, ...) never
+   count as evidence on their own; they require at least two distinct
+   technology terms from the title, description or source tags.
 """
 
 from __future__ import annotations
@@ -17,12 +22,33 @@ NON_TECH_TITLE = re.compile(
     r"brand|graphic|motion|visual|designer|design lead|art director|illustrator|"
     r"account executive|account manager|sales|business development|marketing|"
     r"recruiter|recruiting|talent acquisition|human resources|\bhr\b|"
-    r"copywriter|writer|editor|journalist|content strategist|"
+    r"copywriter|writer|editor|journalist|content strategist|content analyst|"
+    r"web content|data entry|proctor|coordinator|"
     r"customer success|customer support|support specialist|"
     r"accountant|lawyer|legal|paralegal|therapist|physician|nurse|"
+    r"medical monitor|clinical|pharmaceutical|financial advisory|"
+    r"capture manager|compensation|total rewards|law enforcement|"
+    r"civil|structural|forensic|mechanical|electrical|transmission|"
+    r"chemical|environmental|industrial|manufacturing|construction|"
     r"teacher|trainer|coach|"
     r"project manager|program manager|product manager|operations|"
     r"consultant|administrator|assistant"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Narrower whitelist used to override an otherwise non-technology title.
+# Bare "AI" or "engineer" is deliberately not enough (e.g. "Brand Designer,
+# Systems & AI" or "Civil Engineer" must stay rejected).
+EXPLICIT_TECH_OVERRIDE = re.compile(
+    r"\b(?:"
+    r"software|backend|frontend|full[ -]?stack|"
+    r"data engineer|data scientist|machine learning engineer|\bml engineer\b|"
+    r"devops engineer|site reliability engineer|\bsre\b|cloud engineer|"
+    r"platform engineer|security engineer|cybersecurity engineer|"
+    r"qa engineer|sdet|sales engineer|solutions? architect|"
+    r"systems? administrator|"
+    r"bioinformatics|statistical programming|programming|developer"
     r")\b",
     re.IGNORECASE,
 )
@@ -36,16 +62,21 @@ STRONG_TECH_TITLE = re.compile(
     re.IGNORECASE,
 )
 
-BROAD_TECH_TITLE = re.compile(
+# Terms that are technology-specific enough to accept a title on their own.
+CLEAR_TECH_TITLE = re.compile(
     r"\b(?:"
-    r"software|backend|back-end|frontend|front-end|full[ -]?stack|web|"
-    r"platform|systems?|infrastructure|cloud|data|analytics|"
-    r"machine[ -]?learning|\bml\b|\bai\b|"
+    r"software|backend|back-end|frontend|front-end|full[ -]?stack|"
+    r"infrastructure|cloud|machine[ -]?learning|\bml\b|\bai\b|"
     r"security|cybersecurity|infosec|penetration|"
     r"incident|detection|response|threat|vulnerability|forensic|siem|"
-    r"test|testing|database|research|network|embedded|"
-    r"ios|android|mobile|kubernetes|linux"
+    r"database|network|embedded|ios|android|mobile|kubernetes|linux"
     r")\b",
+    re.IGNORECASE,
+)
+
+# Ambiguous on their own: require supporting technical evidence below.
+AMBIGUOUS_TITLE = re.compile(
+    r"\b(?:data|analytics|research|test|testing|web|platform|systems?)\b",
     re.IGNORECASE,
 )
 
@@ -72,20 +103,15 @@ def is_technology_relevant(
     description_text: str = "",
     source_tags: Iterable[str] | None = None,
 ) -> bool:
-    """Return True only when the listing shows real technology evidence.
-
-    Rules, in order:
-    1. An obviously non-technology title wins unless it also names a strong
-       technology role (e.g. "Sales Engineer" is kept).
-    2. A recognized technology role/title is kept.
-    3. Otherwise require at least two distinct technology terms in the
-       title, description or source tags.
-    """
+    """Return True only when the listing shows real technology evidence."""
     title = title or ""
-    if NON_TECH_TITLE.search(title) and not STRONG_TECH_TITLE.search(title):
+    if NON_TECH_TITLE.search(title) and not EXPLICIT_TECH_OVERRIDE.search(title):
         return False
-    if STRONG_TECH_TITLE.search(title) or BROAD_TECH_TITLE.search(title):
+    if STRONG_TECH_TITLE.search(title) or CLEAR_TECH_TITLE.search(title):
         return True
 
+    # Ambiguous titles fall through to the same evidence requirement as any
+    # other unrecognized title: two distinct technical terms.
     text = " ".join([title, description_text or "", " ".join(source_tags or [])])
-    return sum(1 for pattern in TECH_TERM_PATTERNS if pattern.search(text)) >= 2
+    evidence = sum(1 for pattern in TECH_TERM_PATTERNS if pattern.search(text))
+    return evidence >= 2

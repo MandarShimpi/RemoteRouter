@@ -10,7 +10,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
 from app.config import get_settings
+from app.sources.arbeitnow import ArbeitnowAdapter
 from app.sources.jobicy import JobicyAdapter
+from app.sources.remoteok import RemoteOKAdapter
+from app.sources.wwr import WWRAdapter
 from app.store import JobStore
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -21,7 +24,15 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    store = JobStore(settings, [JobicyAdapter(settings)])
+    store = JobStore(
+        settings,
+        [
+            JobicyAdapter(settings),
+            RemoteOKAdapter(settings),
+            WWRAdapter(settings),
+            ArbeitnowAdapter(settings),
+        ],
+    )
     app.state.settings = settings
     app.state.store = store
     try:

@@ -27,6 +27,25 @@ class Salary(BaseModel):
     period: str | None = None
 
 
+class SourceReference(BaseModel):
+    """One original listing folded into a deduplicated job."""
+
+    source: str
+    source_url: str
+    apply_url: str | None = None
+    source_id: str | None = None
+
+    @field_validator("source_url", "apply_url")
+    @classmethod
+    def _valid_url(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        value = value.strip()
+        if not _is_http_url(value):
+            raise ValueError("must be an http(s) URL")
+        return value
+
+
 class Job(BaseModel):
     """One genuine listing. Unknown values stay None; nothing is invented."""
 
@@ -50,6 +69,8 @@ class Job(BaseModel):
     expires_at: datetime | None = None
     salary: Salary | None = None
     fetched_at: datetime = Field(default_factory=utcnow)
+    # All original listings merged into this record by cross-source dedupe.
+    also_sources: list[SourceReference] = Field(default_factory=list)
 
     @field_validator("title", "company")
     @classmethod
@@ -80,6 +101,9 @@ class SourceStatus(BaseModel):
     stale: bool = False
     # Last time this source was fetched successfully, preserved across failures.
     last_success_at: datetime | None = None
+    fetched_count: int = 0
+    retained_count: int = 0
+    duration_ms: int | None = None
 
 
 class SourceResult(BaseModel):
@@ -93,6 +117,7 @@ class JobsSnapshot(BaseModel):
     sources: list[SourceStatus]
     fetched_at: datetime
     stale: bool = False
+    duplicates_removed: int = 0
 
 
 class JobsResponse(BaseModel):
@@ -104,6 +129,7 @@ class JobsResponse(BaseModel):
     sources: list[SourceStatus]
     fetched_at: datetime
     stale: bool
+    duplicates_removed: int = 0
 
 
 class HealthResponse(BaseModel):
@@ -112,3 +138,6 @@ class HealthResponse(BaseModel):
     fetched_at: datetime | None
     stale: bool
     embeddings: bool = False
+    sources_total: int = 0
+    sources_ok: int = 0
+    sources_stale: int = 0

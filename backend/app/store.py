@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import defaultdict
+from time import perf_counter
 from typing import Iterable
 
 import httpx
 
 from app.config import Settings
 from app.models import Job, JobsSnapshot, SourceResult, SourceStatus, utcnow
-from app.sources.base import SourceAdapter
+from app.pipeline.dedupe import dedupe_jobs
+from app.sources.base import SourceAdapter, SourceFetchMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,7 @@ class JobStore:
         return age < self.settings.cache_ttl_seconds
 
     async def _safe_fetch(self, adapter: SourceAdapter, client: httpx.AsyncClient) -> SourceResult:
+        started = perf_counter()
         try:
             jobs = await adapter.fetch(client)
         except Exception as exc:  # one bad source must not cancel the others
@@ -45,8 +48,12 @@ class JobStore:
                     ok=False,
                     error=f"{type(exc).__name__}: {exc}",
                     fetched_at=utcnow(),
+                    duration_ms=int((perf_counter() - started) * 1000),
                 ),
             )
+
+        metrics: SourceFetchMetrics | None = getattr(adapter, "last_metrics", None)
+        fetched_count = metrics.fetched_count if metrics else len(jobs)
         return SourceResult(
             source=adapter.name,
             jobs=jobs,
@@ -55,6 +62,9 @@ class JobStore:
                 ok=True,
                 job_count=len(jobs),
                 fetched_at=utcnow(),
+                fetched_count=fetched_count,
+                retained_count=len(jobs),
+                duration_ms=int((perf_counter() - started) * 1000),
             ),
         )
 
@@ -72,6 +82,7 @@ class JobStore:
                 pool=10.0,
             )
             async with httpx.AsyncClient(timeout=timeout) as client:
+                refresh_started = perf_counter()
                 gathered = await asyncio.gather(
                     *(
                         self._safe_fetch(adapter, client)
@@ -79,6 +90,7 @@ class JobStore:
                     ),
                     return_exceptions=True,
                 )
+                total_duration_ms = int((perf_counter() - refresh_started) * 1000)
 
             results: list[SourceResult] = []
             for item in gathered:
@@ -92,6 +104,7 @@ class JobStore:
                                 ok=False,
                                 error=f"{type(item).__name__}: {item}",
                                 fetched_at=utcnow(),
+                                duration_ms=total_duration_ms,
                             ),
                         )
                     )
@@ -122,8 +135,10 @@ class JobStore:
                         jobs.extend(retained)
                         status.stale = True
                         status.job_count = len(retained)
+                        status.retained_count = len(retained)
                     else:
                         status.job_count = 0
+                        status.retained_count = 0
                     old = previous_statuses.get(result.source)
                     if old is not None:
                         status.last_success_at = old.last_success_at or (
@@ -131,17 +146,21 @@ class JobStore:
                         )
                 statuses.append(status)
 
+            unique_jobs, duplicates_removed = dedupe_jobs(jobs)
             snapshot = JobsSnapshot(
-                jobs=jobs,
+                jobs=unique_jobs,
                 sources=statuses,
                 fetched_at=utcnow(),
                 stale=any(status.stale for status in statuses),
+                duplicates_removed=duplicates_removed,
             )
 
             self._snapshot = snapshot
             logger.info(
-                "Snapshot refreshed: %s jobs, %s/%s sources ok, %s stale source(s)",
+                "Snapshot refreshed: %s unique jobs (%s duplicates merged), "
+                "%s/%s sources ok, %s stale source(s)",
                 len(snapshot.jobs),
+                duplicates_removed,
                 sum(status.ok for status in statuses),
                 len(statuses),
                 sum(status.stale for status in statuses),
