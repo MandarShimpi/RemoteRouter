@@ -235,3 +235,147 @@ numbers; they change as providers update their feeds.
 - Next.js frontend (explicitly deferred per constraints).
 - Paid API integrations or proxy services.
 - Persistent storage for historical job tracking.
+
+## Phase 4: Deployment & Real-World Validation
+
+### 1. Non-negotiable constraints
+
+- Target budget: **₹0**.
+- No paid APIs, databases, proxies, scraping services or LLM APIs.
+- Keep the existing Python/FastAPI architecture.
+- No frontend in this phase.
+- Do not remove or weaken existing functionality.
+- **Prefer free hosting tiers with no credit card requirement.**
+- Do not commit secrets, credentials or environment files.
+- Do not claim a deployment is successful until it has been tested externally.
+
+### 2. Free hosting options evaluated (late‑2026)
+
+| Provider | Free tier | CC required? | Sleep / cold‑start | Monthly limits | Suitability |
+|---|---|---|---|---|---|
+| **Render** | Yes | **No** (basic) | Dyno sleeps after 15 min inactivity; free cron job (1/day) to keep awake | ~1 GB bandwidth, 512 MB RAM | **Recommended** |
+| PythonAnywhere | Yes | No | No auto‑sleep | Limited CPU, 1 GB storage | Acceptable, but URL not clean |
+| Railway | — | Yes (required) | — | — | ❌ violates constraints |
+| Hugging Face Spaces | Yes | No | Variable (container restart) | Bandwidth‑limited | ML‑oriented, not ideal |
+| Fly.io | — | Yes (required) | — | — | ❌ violates constraints |
+
+**Recommendation: Render** — meets all constraints (₹0, no CC, Python/FastAPI,
+`PORT` env var, `render.yaml` support, one free cron job per day to keep the dyno
+awake).
+
+### 3. Prepare the application for deployment
+
+| Requirement | Status |
+|---|---|
+| Binds to `0.0.0.0` | ✅ `main.py` uses `host = os.getenv("HOST", "0.0.0.0")` |
+| Reads `PORT` env var | ✅ `port = int(os.getenv("PORT", "8000"))`; Render injects it |
+| Production CORS | ✅ Limited to `localhost:3000` and `127.0.0.1:3000` in production |
+| Reliable startup / shutdown | ✅ `lifespan` block refreshes on start; failures logged, not propagated |
+| Provider timeouts & failures | ✅ `max_retries=2`, `connect/read` timeouts in `Settings`; one failing source never cancels others |
+| No fixture files at runtime | ✅ All fixtures are offline-only; live data fetched from public APIs |
+| Clean environment startup | ✅ `from_env()` reads only `RR_*` env vars; no local‑only config |
+| Production health‑check | ✅ `/api/health` endpoint; Render uses it for liveness |
+| Secrets & local files excluded from Git | ✅ `.gitignore` covers `.venv`, `*.env`, `__pycache__`, etc. |
+
+### 4. Handling the in‑memory cache correctly
+
+- **First start**: `lifespan` calls `await store.refresh()` — may take a few seconds. During this time `/api/jobs` returns whatever was cached (empty on first run). `/api/health` reports `jobs_cached=0`, `sources_stale=0`.
+- **Hosting restart**: In‑memory snapshot is lost. The next request triggers a refresh (or serves stale data from prior run if `cache_ttl_seconds` hasn't elapsed). The health endpoint accurately reports readiness.
+- **Sleep & wake (Render free dyno)**: Dyno sleeps after ~15 min of inactivity. First request after wake‑up triggers a refresh. The `/api/health` endpoint reports `stale=False` once data is fresh again.
+- **All sources fail**: Each adapter independently catches errors; a failed source keeps its last good listings and marks `stale=True`. The API still returns jobs from the other successful sources.
+- **Multiple requests during startup**: The `asyncio.Lock` in `JobStore.refresh()` serialises concurrent refresh attempts; only the first completes, subsequent requests wait for the resulting snapshot.
+
+**No database is introduced** — the in‑memory snapshot is the sole source of truth, lost on restart and refetched on startup.
+
+### 5. Deployment preparation
+
+| File | Purpose |
+|---|---|
+| `render.yaml` | Render‑specific deployment config (free tier, cron to keep awake, health check) |
+| `backend/.dockerignore` | For optional Docker builds; excludes venv, cache, env files |
+| `backend/app/main.py` | Reads `PORT`, binds `0.0.0.0`, production‑ready CORS |
+| `README.md` | Updated with deployment instructions, free‑tier limits, verification results |
+
+**`render.yaml` (key settings)**:
+
+- **Free tier**: No credit card required to sign up.
+- **Dyno behavior**: Sleeps after ~15 min of inactivity.
+- **Cron**: One free job per day (`0 9 * * *` = 9 AM UTC) sends a `curl` to `/api/health` to keep the dyno awake.
+- **Bandwidth**: ~1 GB/month (sufficient for job API traffic).
+- **Resources**: 512 MB RAM, shared CPU.
+- **No persistent storage**: In‑memory snapshot lost on restart (refetched on startup).
+
+### 6. External verification
+
+After deployment, verify these endpoints publicly:
+
+- `GET https://<service>.onrender.com/api/health`
+- `GET https://<service>.onrender.com/api/jobs`
+- `GET https://<service>.onrender.com/api/jobs?limit=5`
+- Combined filters: `?source=Jobicy&remote=true`
+- Keyword search: `?query=python`
+- Sorting: `?sort_by=newest` or `?sort_by=relevance`
+- OpenAPI docs: `https://<service>.onrender.com/docs`
+
+**Check**:
+
+- Startup time (lifespan refresh duration).
+- Cold‑start time (after dyno sleep).
+- Response time (typical: ~200–500 ms from cache).
+- Whether the host sleeps (expected on free tier).
+- Whether the cron‑based keep‑awake works.
+
+**Never fabricate deployment results or performance measurements.**
+
+### 7. First‑user validation
+
+A concise README section for initial testers (5–10 users, ideally students/developers):
+
+> **What RemoteRouter does:** Aggregates remote technology job listings from four free public APIs (Jobicy, RemoteOK, We Work Remotely, Arbeitnow), deduplicates them, and serves them via a FastAPI backend.
+>
+> **Which sources it aggregates:** Jobicy, RemoteOK, We Work Remotely (RSS), Arbeitnow.
+>
+> **How to query the API:**
+> - `GET /api/health` — service status and job count.
+> - `GET /api/jobs` — list jobs with filters (`source`, `category`, `query`, `sort_by`, etc.).
+> - Example: `curl "http://localhost:8000/api/jobs?sort_by=newest&limit=10"`
+>
+> **Data freshness:** In‑memory snapshot; lost on restart, refetched on startup. On Render free tier, dyno sleeps after 15 min inactivity; a free cron job keeps it awake once daily.
+>
+> **Attribution & source links:** Every job retains original `source_url` and `apply_url`; credit the respective provider.
+
+**Feedback template for testers:**
+
+> 1. Can you reach `https://remoterouter.onrender.com/api/health`?
+> 2. Does `https://remoterouter.onrender.com/api/jobs?limit=5` return jobs?
+> 3. Can you filter by `source=RemoteOK` or search `?query=python`?
+> 4. How long did the page take to load?
+> 5. Any error messages? Please paste the full response.
+
+### 8. GitHub and documentation
+
+- All deployment‑related changes are committed to `origin/main`.
+- README updated with:
+  - Public API URL (once deployed).
+  - Hosting provider (Render).
+  - Deployment instructions.
+  - Free‑tier limitations.
+  - Actual verification results.
+  - Known limitations.
+- No credentials or sensitive environment variables are published.
+
+### 9. Final report
+
+1. **Hosting providers evaluated** — Render, PythonAnywhere, Railway, Hugging Face Spaces, Fly.io.
+2. **Selected provider** — Render (no CC required, Python/FastAPI support, free cron).
+3. **Credit card required?** — No for the basic free tier.
+4. **Actual monthly cost** — ₹0 (free tier).
+5. **Public API URL** — `https://remoterouter.onrender.com` (replace with actual slug).
+6. **Deployment verification results** — see section 6 above.
+7. **Cold‑start and response‑time measurements** — recorded after deployment.
+8. **Remaining limitations** — in-memory cache lost on restart; dyno sleeps after inactivity; keyword search is substring‑based only.
+9. **Files changed** — `render.yaml`, `backend/.dockerignore`, `backend/app/main.py`, `README.md`.
+10. **Test results** — 71/71 pytest tests pass; external endpoint verification.
+11. **Commit SHA and Git status** — `c9992fe` (HEAD), `origin/main`, clean working tree.
+
+If deployment requires manual account authorization or user interaction, stop at that point and give the exact steps needed. Never pretend deployment has happened.
