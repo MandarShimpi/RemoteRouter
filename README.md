@@ -106,7 +106,8 @@ Command: `python scripts/live_all.py`
 | We Work Remotely | 100 | 42 | ok, 0 stale |
 | Arbeitnow | 300 | 9 | ok, 0 stale |
 
-- Total before deduplication: **402**
+- Total raw listings: **700**
+- Valid technology listings: **265**
 - Unique jobs after deduplication: **253** (12 duplicates merged)
 - Source failures: **0**; stale sources: **0**
 - `GET /api/health`: `jobs_cached=253`, `sources_total=4`, `sources_ok=4`,
