@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import defaultdict
 from typing import Iterable
 
 import httpx
 
 from app.config import Settings
-from app.models import JobsSnapshot, SourceResult, SourceStatus, utcnow
+from app.models import Job, JobsSnapshot, SourceResult, SourceStatus, utcnow
 from app.sources.base import SourceAdapter
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,12 @@ class JobStore:
     @property
     def snapshot(self) -> JobsSnapshot | None:
         return self._snapshot
+
+    def _is_fresh(self) -> bool:
+        if self._snapshot is None:
+            return False
+        age = (utcnow() - self._snapshot.fetched_at).total_seconds()
+        return age < self.settings.cache_ttl_seconds
 
     async def _safe_fetch(self, adapter: SourceAdapter, client: httpx.AsyncClient) -> SourceResult:
         try:
@@ -51,8 +58,13 @@ class JobStore:
             ),
         )
 
-    async def refresh(self) -> JobsSnapshot:
+    async def refresh(self, *, force: bool = False) -> JobsSnapshot:
         async with self._lock:
+            # The freshness check must be repeated after acquiring the lock:
+            # concurrent callers may have refreshed while we were waiting.
+            if not force and self._is_fresh():
+                return self._snapshot  # type: ignore[return-value]
+
             timeout = httpx.Timeout(
                 connect=self.settings.connect_timeout,
                 read=self.settings.read_timeout,
@@ -86,35 +98,57 @@ class JobStore:
                 else:
                     results.append(item)
 
-            all_failed = bool(results) and all(not result.status.ok for result in results)
-            if all_failed and self._snapshot is not None:
-                snapshot = JobsSnapshot(
-                    jobs=self._snapshot.jobs,
-                    sources=[result.status for result in results],
-                    fetched_at=self._snapshot.fetched_at,
-                    stale=True,
-                )
-            else:
-                jobs = [job for result in results for job in result.jobs]
-                snapshot = JobsSnapshot(
-                    jobs=jobs,
-                    sources=[result.status for result in results],
-                    fetched_at=utcnow(),
-                )
+            previous = self._snapshot
+            previous_jobs: dict[str, list[Job]] = defaultdict(list)
+            previous_statuses: dict[str, SourceStatus] = {}
+            if previous is not None:
+                for job in previous.jobs:
+                    previous_jobs[job.source].append(job)
+                for status in previous.sources:
+                    previous_statuses[status.source] = status
+
+            jobs: list[Job] = []
+            statuses: list[SourceStatus] = []
+            for result in results:
+                status = result.status
+                if status.ok:
+                    jobs.extend(result.jobs)
+                    status.last_success_at = status.fetched_at
+                else:
+                    # Retain this source's last good listings instead of dropping
+                    # them; keep its status honest about being stale.
+                    retained = previous_jobs.get(result.source, [])
+                    if retained:
+                        jobs.extend(retained)
+                        status.stale = True
+                        status.job_count = len(retained)
+                    else:
+                        status.job_count = 0
+                    old = previous_statuses.get(result.source)
+                    if old is not None:
+                        status.last_success_at = old.last_success_at or (
+                            old.fetched_at if old.ok else None
+                        )
+                statuses.append(status)
+
+            snapshot = JobsSnapshot(
+                jobs=jobs,
+                sources=statuses,
+                fetched_at=utcnow(),
+                stale=any(status.stale for status in statuses),
+            )
 
             self._snapshot = snapshot
             logger.info(
-                "Snapshot refreshed: %s jobs, %s/%s sources ok, stale=%s",
+                "Snapshot refreshed: %s jobs, %s/%s sources ok, %s stale source(s)",
                 len(snapshot.jobs),
-                sum(status.ok for status in snapshot.sources),
-                len(snapshot.sources),
-                snapshot.stale,
+                sum(status.ok for status in statuses),
+                len(statuses),
+                sum(status.stale for status in statuses),
             )
             return snapshot
 
     async def get_snapshot(self, *, force: bool = False) -> JobsSnapshot:
-        if self._snapshot is not None and not force:
-            age = (utcnow() - self._snapshot.fetched_at).total_seconds()
-            if age < self.settings.cache_ttl_seconds:
-                return self._snapshot
-        return await self.refresh()
+        if not force and self._is_fresh():
+            return self._snapshot  # type: ignore[return-value]
+        return await self.refresh(force=force)

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import httpx
 
-INDUSTRIES = "engineering,data-science,admin,cybersecurity,qa-testing,design-multimedia,web-app-design"
+INDUSTRIES = "engineering,data-science,admin,cybersecurity,qa-testing"
 
 
 def main() -> None:

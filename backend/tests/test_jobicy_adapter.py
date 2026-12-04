@@ -1,5 +1,7 @@
 import copy
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 
 import httpx
 import pytest
@@ -19,13 +21,15 @@ async def test_fetch_normalizes_real_fixture(settings, jobicy_payload):
         jobs = await JobicyAdapter(settings).fetch(client)
 
     assert route.called
-    assert len(jobs) == 5
-    job = next(job for job in jobs if job.id == "jobicy:167420")
-    assert job.title == "Senior Brand Designer, Systems & AI"
-    assert job.company == "Paddle"
-    assert job.category == "Other Technology"
-    assert job.experience == "Director"
-    assert job.salary is not None and job.salary.currency == "CAD"
+    # The fixture contains 2 brand-design records; only 3 listings are tech.
+    assert len(jobs) == 3
+    assert not any("designer" in job.title.casefold() for job in jobs)
+    job = next(job for job in jobs if job.id == "jobicy:167406")
+    assert job.title == "Staff AI Engineer - Grafana AI/ML | United Kingdom | Remote"
+    assert job.company == "Grafana Labs"
+    assert job.category == "Other Technology"  # ambiguous Software Engineering taxonomy
+    assert job.experience == "Senior"
+    assert job.salary is not None and job.salary.currency == "GBP"
     assert job.description_text and "<p>" not in job.description_text
     assert job.apply_url == job.source_url
 
@@ -66,7 +70,25 @@ async def test_retries_on_429_with_retry_after(settings, jobicy_payload):
         jobs = await JobicyAdapter(retry_settings).fetch(client)
 
     assert route.call_count == 2
-    assert len(jobs) == 5
+    assert len(jobs) == 3
+
+
+@respx.mock
+async def test_retries_on_429_with_http_date(settings, jobicy_payload):
+    retry_settings = replace(settings, max_retries=1)
+    past = format_datetime(datetime.now(timezone.utc) - timedelta(seconds=10), usegmt=True)
+    route = respx.get(URL).mock(
+        side_effect=[
+            httpx.Response(429, headers={"Retry-After": past}),
+            httpx.Response(200, json=jobicy_payload),
+        ]
+    )
+
+    async with httpx.AsyncClient() as client:
+        jobs = await JobicyAdapter(retry_settings).fetch(client)
+
+    assert route.call_count == 2
+    assert len(jobs) == 3
 
 
 @respx.mock
@@ -102,7 +124,7 @@ async def test_cursor_pagination(settings, jobicy_payload):
 
     assert route.call_count == 2
     assert route.calls[1].request.url.params.get("cursor") == "next-page"
-    assert len(jobs) == 6
+    assert len(jobs) == 4
     assert any(job.id == "jobicy:999999" for job in jobs)
 
 

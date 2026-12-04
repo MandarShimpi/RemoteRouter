@@ -76,6 +76,10 @@ class SourceStatus(BaseModel):
     job_count: int = 0
     error: str | None = None
     fetched_at: datetime | None = None
+    # Listings currently exposed for this source came from an earlier fetch.
+    stale: bool = False
+    # Last time this source was fetched successfully, preserved across failures.
+    last_success_at: datetime | None = None
 
 
 class SourceResult(BaseModel):

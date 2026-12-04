@@ -29,10 +29,10 @@ def _float_env(name: str, default: float) -> float:
 @dataclass(frozen=True)
 class Settings:
     jobicy_api_url: str = "https://jobicy.com/api/jobs"
-    jobicy_industries: str = (
-        "engineering,data-science,admin,cybersecurity,qa-testing,"
-        "design-multimedia,web-app-design"
-    )
+    # "admin" is Jobicy's DevOps & Infrastructure slug. Design slugs were
+    # removed: they returned brand/motion roles, not technology roles. Taxonomy
+    # alone is still not trusted - pipeline/relevance.py gates every listing.
+    jobicy_industries: str = "engineering,data-science,admin,cybersecurity,qa-testing"
     jobicy_count: int = 100
     jobicy_max_pages: int = 2
     page_delay_seconds: float = 1.0

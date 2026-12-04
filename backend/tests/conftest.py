@@ -32,18 +32,28 @@ def settings() -> Settings:
 
 @pytest.fixture
 def sample_job(jobicy_payload: dict):
-    job = normalize_jobicy(jobicy_payload["jobs"][0], fetched_at=utcnow())
+    # Use a genuine technology listing rather than the brand-design records
+    # that the relevance gate now rejects.
+    raw = next(row for row in jobicy_payload["jobs"] if row["id"] == 167406)
+    job = normalize_jobicy(raw, fetched_at=utcnow())
     assert job is not None
     return job
 
 
 def make_snapshot(jobs, *, stale: bool = False) -> JobsSnapshot:
+    now = utcnow()
     return JobsSnapshot(
         jobs=list(jobs),
         sources=[
-            SourceStatus(source="Jobicy", ok=True, job_count=len(jobs), fetched_at=utcnow())
+            SourceStatus(
+                source="Jobicy",
+                ok=True,
+                job_count=len(jobs),
+                fetched_at=now,
+                last_success_at=now,
+            )
         ],
-        fetched_at=utcnow(),
+        fetched_at=now,
         stale=stale,
     )
 

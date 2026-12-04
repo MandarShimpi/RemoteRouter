@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Protocol
 
 import httpx
@@ -22,6 +24,29 @@ class SourceAdapter(Protocol):
     name: str
 
     async def fetch(self, client: httpx.AsyncClient) -> list[Job]: ...
+
+
+def parse_retry_after(value: str | None, default: float = 1.0) -> float:
+    """Parse Retry-After as delta-seconds or an HTTP date (RFC 9110).
+
+    Returns a non-negative delay. Unparseable values fall back to `default`.
+    """
+    if not value or not value.strip():
+        return default
+    raw = value.strip()
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(raw)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if when is None:
+        return default
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
 
 
 async def fetch_json_with_retry(
@@ -46,12 +71,10 @@ async def fetch_json_with_retry(
         if response.status_code == 429 or response.status_code >= 500:
             if attempt >= settings.max_retries:
                 raise AdapterError(f"HTTP {response.status_code} after {attempt + 1} attempts")
-            retry_after = response.headers.get("Retry-After", "")
-            try:
-                delay = float(retry_after)
-            except ValueError:
-                delay = float(attempt + 1)
-            await asyncio.sleep(min(max(delay, 0.0), 5.0))
+            delay = parse_retry_after(
+                response.headers.get("Retry-After"), default=float(attempt + 1)
+            )
+            await asyncio.sleep(min(delay, 5.0))
             continue
 
         if not response.is_success:
