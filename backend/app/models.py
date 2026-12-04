@@ -1,0 +1,110 @@
+"""Common job schema shared by adapters, pipeline, store and API."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
+from pydantic import BaseModel, Field, field_validator
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _is_http_url(value: str) -> bool:
+    try:
+        parsed = urlparse(value)
+    except ValueError:
+        return False
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+class Salary(BaseModel):
+    min: float | None = None
+    max: float | None = None
+    currency: str | None = None
+    period: str | None = None
+
+
+class Job(BaseModel):
+    """One genuine listing. Unknown values stay None; nothing is invented."""
+
+    id: str
+    source: str
+    source_id: str | None = None
+    source_url: str
+    apply_url: str | None = None
+    title: str
+    company: str
+    location: str | None = None
+    remote: bool | None = None
+    category: str = "Other Technology"
+    experience: str | None = None
+    job_type: str | None = None
+    source_tags: list[str] = Field(default_factory=list)
+    extracted_skills: list[str] = Field(default_factory=list)
+    description_text: str = ""
+    description_html: str | None = None
+    posted_at: datetime | None = None
+    expires_at: datetime | None = None
+    salary: Salary | None = None
+    fetched_at: datetime = Field(default_factory=utcnow)
+
+    @field_validator("title", "company")
+    @classmethod
+    def _non_empty(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be empty")
+        return value
+
+    @field_validator("source_url", "apply_url")
+    @classmethod
+    def _valid_url(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        value = value.strip()
+        if not _is_http_url(value):
+            raise ValueError("must be an http(s) URL")
+        return value
+
+
+class SourceStatus(BaseModel):
+    source: str
+    ok: bool
+    job_count: int = 0
+    error: str | None = None
+    fetched_at: datetime | None = None
+
+
+class SourceResult(BaseModel):
+    source: str
+    jobs: list[Job] = Field(default_factory=list)
+    status: SourceStatus
+
+
+class JobsSnapshot(BaseModel):
+    jobs: list[Job]
+    sources: list[SourceStatus]
+    fetched_at: datetime
+    stale: bool = False
+
+
+class JobsResponse(BaseModel):
+    jobs: list[Job]
+    total: int
+    count: int
+    limit: int
+    offset: int
+    sources: list[SourceStatus]
+    fetched_at: datetime
+    stale: bool
+
+
+class HealthResponse(BaseModel):
+    status: str
+    jobs_cached: int
+    fetched_at: datetime | None
+    stale: bool
+    embeddings: bool = False
