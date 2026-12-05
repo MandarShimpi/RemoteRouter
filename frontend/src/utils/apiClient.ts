@@ -3,6 +3,10 @@
  * Provides health check and job listing functions.
  */
 
+// Fall back to the deployed backend when the env var is not set (e.g. local dev).
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || 'https://remoterouter-1.onrender.com';
+
 export interface JobFilters {
   source?: string;
   category?: string;
@@ -43,9 +47,7 @@ export interface JobsResponse {
  * Check API health
  */
 export async function checkHealth(): Promise<HealthResponse> {
-  const res = await fetch(
-    'https://remoterouter-1.onrender.com/api/health'
-  );
+  const res = await fetch(`${API_BASE_URL}/api/health`);
   if (!res.ok) {
     throw new Error('Backend health check failed');
   }
@@ -72,7 +74,7 @@ export async function listJobs(filters: JobFilters): Promise<JobsResponse> {
   if (filters.refresh) params.append('refresh', 'true');
   if (filters.include_expired) params.append('include_expired', 'true');
 
-  const url = `${import.meta.env.VITE_API_BASE_URL}/api/jobs?${params.toString()}`;
+  const url = `${API_BASE_URL}/api/jobs?${params.toString()}`;
   const res = await fetch(url);
   if (!res.ok) {
     throw new Error('Failed to fetch jobs');

@@ -1,50 +1,29 @@
 import React from 'react';
-import { Moon, Sun, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Globe2 } from 'lucide-react';
 
-interface NavigationProps {
-  isDark?: boolean;
-  toggleTheme?: () => void;
-}
-
-const Navigation: React.FC<NavigationProps> = ({ isDark = false, toggleTheme }) => {
+const Navigation: React.FC = () => {
   return (
-    <nav className="bg-white/80 backdrop-blur-sm border-b border-gray-100/50 shadow-sm">
+    <nav className="bg-white border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center gap-3">
-            <Moon className="h-6 w-6 text-gray-600 hover:text-primary transition-colors" />
-            <span className="font-medium text-gray-900">RemoteRouter</span>
-          </div>
+        <div className="flex items-center justify-between h-14">
+          <Link to="/" className="flex items-center gap-2" aria-label="RemoteRouter home">
+            <Globe2 className="h-5 w-5 text-blue-600" />
+            <span className="font-semibold text-gray-900">RemoteRouter</span>
+          </Link>
 
-          <div className="hidden lg:flex items-center gap-6">
-            <a href="#"
-               className="text-sm text-gray-500 hover:text-primary transition-colors"
-               aria-label="Product">
-              Product
+          <div className="flex items-center gap-4">
+            <span className="hidden sm:inline text-xs text-gray-500">
+              Remote technology jobs, aggregated
+            </span>
+            <a
+              href="https://remoterouter-1.onrender.com/docs"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-gray-500 hover:text-blue-600 transition-colors"
+            >
+              API Docs
             </a>
-            <a href="#"
-               className="text-sm text-gray-500 hover:text-primary transition-colors"
-               aria-label="Pricing">
-              Pricing
-            </a>
-            <a href="#"
-               className="text-sm text-gray-500 hover:text-primary transition-colors"
-               aria-label="Docs">
-              Docs
-            </a>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {toggleTheme && (
-              <button
-                onClick={toggleTheme}
-                className="rounded-lg border border-gray-300 px-3 py-1 text-xs text-gray-500 hover:bg-gray-100 transition-colors"
-                aria-label="Toggle dark mode"
-              >
-                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
-            )}
-            <X className="h-4 w-4 text-gray-400 hover:text-red-500 p-1 rounded-lg transition-colors" />
           </div>
         </div>
       </div>

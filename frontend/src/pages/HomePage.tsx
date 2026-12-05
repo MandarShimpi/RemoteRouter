@@ -73,7 +73,7 @@ const HomePage: React.FC = () => {
           </div>
 
           {/* Right: Statistics */}
-          <div className="lg:col-span-4 grid grid-cols-2 gap-4">
+          <div className="lg:col-span-4">
             <Statistics />
           </div>
         </div>
