@@ -7,41 +7,9 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'https://remoterouter-1.onrender.com';
 
-export interface JobFilters {
-  source?: string;
-  category?: string;
-  company?: string;
-  location?: string;
-  experience?: string;
-  job_type?: string;
-  remote?: string;
-  query?: string;
-  sort_by?: string;
-  limit?: number;
-  offset?: number;
-  refresh?: boolean;
-  include_expired?: boolean;
-}
-
-export interface HealthResponse {
-  status: 'ok' | 'unavailable';
-  jobs_cached: number;
-  fetched_at: string | null;
-  stale: boolean;
-  embeddings: boolean;
-  sources_total: number;
-  sources_ok: number;
-  sources_stale: number;
-}
-
-// Job type - imported from jobTypes.ts for consistency
-import type { Job } from '../types/jobTypes';
-export type { Job } from '../types/jobTypes';
-
-export interface JobsResponse {
-  total: number;
-  jobs: Job[];
-}
+// Canonical types live in jobTypes.ts - re-export to avoid duplicate incompatible types.
+import type { Job, JobFilters, HealthResponse, JobsResponse } from '../types/jobTypes';
+export type { Job, JobFilters, HealthResponse, JobsResponse };
 
 /**
  * Check API health

@@ -96,6 +96,7 @@ export interface JobFilters {
   sort_by?: 'newest' | 'oldest' | 'relevance';
   limit?: number;
   offset?: number;
+  refresh?: boolean;
   include_expired?: boolean;
 }
 

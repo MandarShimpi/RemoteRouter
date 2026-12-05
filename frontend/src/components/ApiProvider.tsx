@@ -96,14 +96,13 @@ const ApiProvider: React.FC<{ children: React.ReactNode }> = ({
 
           if (healthData.status === 'ok') {
             setDidRefresh(true);
-            await loadJobs();
           }
         }
       } catch (err) {
         if (mountedRef.current) {
           setError('Failed to connect to backend');
           setLastError('Backend connection failed');
-          await loadJobs();
+          setDidRefresh(true);
         }
       } finally {
         if (mountedRef.current) {
@@ -121,11 +120,10 @@ const ApiProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Load jobs with current filters
   const loadJobs = useCallback(async (overrideFilters?: JobFilters) => {
-    if (!isHealthy) {
-      setIsFetching(false);
-      return;
-    }
-
+    // Do not gate on `isHealthy`: this callback captures the value from the
+    // render in which it was created, so calling it right after setIsHealthy(true)
+    // would see the stale `false` and bail out. Callers only invoke it after a
+    // successful health check (or explicitly on refresh/retry).
     setIsFetching(true);
     setError(null);
 

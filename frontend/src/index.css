@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Class-based dark mode (Tailwind v4 defaults to media-query only) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* RemoteRouter theme - Tailwind CSS v4 uses @theme instead of tailwind.config */
 @theme {
   --color-background: hsl(0 0% 100%);
