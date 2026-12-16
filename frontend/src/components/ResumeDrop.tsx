@@ -1,4 +1,5 @@
-﻿import { useMemo, useRef, useState } from 'react'
+﻿import { useMemo, useState } from 'react'
+import { parseResumeFile } from './resumeParse'
 
 type Job = {
   id: string
@@ -60,7 +61,7 @@ export const ResumeDrop = () => {
   const [remoteOnly, setRemoteOnly] = useState(false)
   const [source, setSource] = useState('All sources')
   const [lastQueryTokens, setLastQueryTokens] = useState<string[]>([])
-  const workerRef = useRef<Worker | null>(null)
+
 
   const suggested = useMemo(() => extractKeywords(rawText), [rawText])
 
@@ -79,21 +80,14 @@ export const ResumeDrop = () => {
     setStatus('reading')
     try {
       const buffer = await f.arrayBuffer()
-      const result: { ok: boolean; text?: string; keywords?: string[]; note?: string; error?: string } = await new Promise((resolve, reject) => {
-        const w = new Worker(new URL('./resumeParse.worker.js', import.meta.url), { type: 'module' })
-        workerRef.current?.terminate()
-        workerRef.current = w
-        const timer = setTimeout(() => { w.terminate(); reject(new Error('Parsing took too long. Try a smaller file or paste your resume text.')) }, 20000)
-        w.onmessage = (e) => { clearTimeout(timer); w.terminate(); workerRef.current = null; resolve(e.data) }
-        w.onerror = () => { clearTimeout(timer); w.terminate(); workerRef.current = null; reject(new Error('Could not parse this file in the background.')) }
-        w.postMessage({ name: f.name, buffer }, [buffer])
-      })
-      if (!result.ok) throw new Error(result.error || 'Parse failed')
-      const text = result.text || ''
-      const kws = result.keywords || []
+      // Yield so the UI can show "reading..." before parsing.
+      await new Promise((r) => setTimeout(r, 30))
+      const result = await parseResumeFile(f.name, buffer)
+      const text = result?.text || ''
+      const kws = result?.keywords || []
       setRawText(text)
       if (kws.length > 0) setKeywords(kws.slice(0, 6).join(' '))
-      setNote(result.note || null)
+      setNote(result?.note || null)
       setStatus('idle')
       if (kws.length === 0) {
         setNote('I could not detect clear keywords from this file. Type your target role or skills below (for example: "react typescript frontend").')

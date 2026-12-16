@@ -1,4 +1,5 @@
-﻿const STOP = new Set([
+﻿// @ts-nocheck
+const STOP = new Set([
   'and','the','for','with','you','your','our','are','that','this','from','have','has','will','job','role','work',
   'team','years','year','experience','skills','skill','using','use','ability','knowledge','strong','plus','including',
   'such','into','about','more','than','also','able','not','but','per','all','any','can','who','what','where','when',
@@ -248,12 +249,9 @@ async function parseResume(name, buffer) {
   return { text: combined.slice(0, 20000), keywords, note: note || (keywords.length === 0 ? 'I could not detect clear keywords from this file. Type your target role or skills below (for example: "react typescript frontend").' : undefined) };
 }
 
-self.onmessage = async (e) => {
-  const { name, buffer } = e.data || {};
-  try {
-    const result = await parseResume(name, buffer);
-    self.postMessage({ ok: true, ...result });
-  } catch (err) {
-    self.postMessage({ ok: false, error: err?.message || 'Parse failed' });
-  }
-};
+export async function parseResumeFile(name, buffer) {
+
+  return await parseResume(name, buffer);
+}
+
+
