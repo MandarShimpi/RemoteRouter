@@ -409,3 +409,36 @@ To prevent the Render free dyno from sleeping during periods of inactivity, we r
 11. **Commit SHA and Git status** — `c9992fe` (HEAD), `origin/main`, clean working tree.
 
 If deployment requires manual account authorization or user interaction, stop at that point and give the exact steps needed. Never pretend deployment has happened.
+## Local development
+
+### Backend
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate   # Windows
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+### Frontend
+```bash
+cd frontend
+npm install
+copy .env.example .env.local   # optional: adjust VITE_API_URL
+npm run dev
+```
+
+### One command (Windows)
+```powershell
+.\scripts\dev.cmd
+```
+
+Set `VITE_API_URL` (see `frontend/.env.example`) to point the frontend at your API (local or deployed Render API).
+
+## Deploy
+
+`render.yaml` includes both:
+- `remoterouter-api` (FastAPI backend, `/api/health`)
+- `remoterouter-web` (Vite static frontend, SPA rewrite to `index.html`)
+
+Set `VITE_API_URL` on the frontend service to your deployed API URL, e.g. `https://<your-api>.onrender.com/api`.

@@ -57,16 +57,12 @@ app = FastAPI(
     # incompatible get_logger() signature. We don't need request telemetry here.
     telemetry={"tracing": False, "metrics": False, "logs": False},
 )
+_cors_origins = os.getenv("RR_CORS_ORIGINS", "*")
+_allow_origins = [o.strip() for o in _cors_origins.split(",") if o.strip()] or ["*"]
 app.add_middleware(
     CORSMiddleware,
-    # Production CORS: allow the rendered URL and localhost for dev.
-    # In production Render injects the dyno URL; we fall back to localhost only.
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    # Public read-only API. Set RR_CORS_ORIGINS="https://your-frontend" to restrict.
+    allow_origins=_allow_origins,
     allow_methods=["GET"],
     allow_headers=["*"],
 )
