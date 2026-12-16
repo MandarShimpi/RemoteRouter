@@ -447,18 +447,18 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 600; letter-spac
 .filter-panel .btn { fontSize: 12; }
 
 /* ---------- LEGAL PAGES ---------- */
-.legal { overflow: hidden; padding: 20px; background: var(--color-panel); borderTop: 1px solid var(--color-line); position: relative; z-index: 10; }
-.legal-c { padding: 24px 32px; max-width: 800px; margin: 0 auto; border: 1px solid var(--color-line); background: var(--color-ink); position: relative; z-index: 5; minHeight: 1000px; }
-.legal-h { marginBottom: 24px; paddingBottom: 16px; borderBottom: 1px solid var(--color-line); }
-.legal-h h1 { fontSize: clamp(28px, 4vw, 36px); margin: 8px 0; color: var(--color-paper); }
-.legal-h .kicker { display: inlineBlock; marginRight: 8px; fontSize: 11px; textTransform: uppercase; letterSpacing: .1em; color: var(--color-prime); }
+.legal { overflow: hidden; padding: 20px; background: var(--color-panel); border-top: 1px solid var(--color-line); position: relative; z-index: 10; }
+.legal-c { padding: 24px 32px; max-width: 800px; margin: 0 auto; border: 1px solid var(--color-line); background: var(--color-ink); position: relative; z-index: 5; min-height: 1000px; }
+.legal-h { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--color-line); }
+.legal-h h1 { font-size: clamp(28px, 4vw, 36px); margin: 8px 0; color: var(--color-paper); }
+.legal-h .kicker { display: inline-block; margin-right: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--color-prime); }
 .legal-list { }
-.legal-list section { marginBottom: 24px; }
-.legal-list h2 { fontSize: clamp(20px, 3vw, 24px); margin: 0 0 8px; color: var(--color-paper); }
-.legal-list p { color: var(--color-muted); lineHeight: 1.6; margin: 0 0 12px; }
-.legal-list ul { paddingLeft: 20px; margin: 0; }
-.legal-list li { marginBottom: 8px; color: var(--color-muted); lineHeight: 1.6; }
-.legal-list li:lastChild { marginBottom: 0; }
+.legal-list section { margin-bottom: 24px; }
+.legal-list h2 { font-size: clamp(20px, 3vw, 24px); margin: 0 0 8px; color: var(--color-paper); }
+.legal-list p { color: var(--color-muted); line-height: 1.6; margin: 0 0 12px; }
+.legal-list ul { padding-left: 20px; margin: 0; }
+.legal-list li { margin-bottom: 8px; color: var(--color-muted); line-height: 1.6; }
+.legal-list li:last-child { margin-bottom: 0; }
 
 
 
