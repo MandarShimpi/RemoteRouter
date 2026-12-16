@@ -26,7 +26,17 @@ const STOP = new Set([
   'college','bachelor','master','degree','project','projects','worked','working','developer','engineer','engineering',
   'page','pages','true','false','type','font','xref','startxref','trailer','stream','endstream','obj','endobj',
   'length','width','height','media','resources','contents','parent','kids','count','procset','text','image',
-  'document','section','profile','contact','linkedin','github','mailto','https','http','www','com'
+  'document','section','profile','contact','linkedin','github','mailto','https','http','www','com',
+  // PDF internal tokens / junk
+  'flatedecode','filter','decode','decodeparms','predictor','columns','colors','bitspercomponent','device','rgb',
+  'cmap','cmapname','cid','cidinit','begincmap','endcmap','begincodespacerange','endcodespacerange',
+  'beginbfchar','endbfchar','beginbfrange','endbfrange','adobe','identity','registry','ordering','supplement',
+  'defineresource','fontname','fontbbox','italicangle','ascent','descent','capheight','stemv','flags',
+  'fontdescriptor','basefont','subtype','type0','type1','truetype','opentype','embedded','encoding','differences',
+  'firstchar','lastchar','widths','fontmatrix','charprocs','bbox','glyph','gids','cidtogidmap',
+  'catalog','pages','viewerpreferences','annots','structparents','group','transparency','extgstate',
+  'colorspace','pattern','shading','xobject','procsets','pdf','xml','xmlns','version','newline','re','obj','ref',
+  'null','array','dict','begin','end','q','cm','bt','et','td','tm','tj','rg','sc','n','cs','gs','w','re','ri','run'
 ])
 
 const TECH_HINTS = [
@@ -86,8 +96,23 @@ function decodePdfTextBytes(s: string) {
     .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)))
 }
 
-function extractTextFromPdfBytes(bytes: Uint8Array): string {
-  const latin = Array.from(bytes).map(b => (b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9 ? String.fromCharCode(b) : ' ').join('')
+async function inflatePdfStream(data: Uint8Array): Promise<string | null> {
+  if (typeof DecompressionStream === 'undefined') return null
+  // Try zlib-wrapped deflate first (most common for PDF FlateDecode), then raw deflate.
+  for (const fmt of ['deflate', 'deflate-raw'] as const) {
+    try {
+      const ds = new DecompressionStream(fmt)
+      const stream = new Blob([data as unknown as BlobPart]).stream().pipeThrough(ds)
+      const buf = await new Response(stream).arrayBuffer()
+      return new TextDecoder('latin1', { fatal: false }).decode(buf)
+    } catch {
+      // try next
+    }
+  }
+  return null
+}
+
+function extractTextFromPdfString(latin: string): string[] {
   const chunks: string[] = []
 
   // TJ arrays: [(Hello) -200 (World)] TJ
@@ -102,9 +127,21 @@ function extractTextFromPdfBytes(bytes: Uint8Array): string {
       if (sm[1] != null) part += decodePdfTextBytes(sm[1])
       else if (sm[2]) {
         const hex = sm[2].replace(/\s+/g, '')
-        for (let i = 0; i + 1 < hex.length; i += 2) {
-          const code = parseInt(hex.slice(i, i + 2), 16)
-          if (code >= 32 && code <= 126) part += String.fromCharCode(code)
+        if (hex.length % 4 === 0 && hex.length > 8) {
+          // likely UTF-16BE
+          let out = ''
+          for (let i = 0; i + 3 < hex.length; i += 4) {
+            const code = parseInt(hex.slice(i, i + 4), 16)
+            if (code >= 32 && code <= 126) out += String.fromCharCode(code)
+            else if (code > 126) out += ' '
+          }
+          part += out
+        } else {
+          for (let i = 0; i + 1 < hex.length; i += 2) {
+            const code = parseInt(hex.slice(i, i + 2), 16)
+            if (code >= 32 && code <= 126) part += String.fromCharCode(code)
+            else if (code === 10 || code === 13) part += ' '
+          }
         }
       }
     }
@@ -123,20 +160,75 @@ function extractTextFromPdfBytes(bytes: Uint8Array): string {
   while ((m = hexTjRe.exec(latin)) !== null) {
     const hex = m[1].replace(/\s+/g, '')
     let out = ''
-    for (let i = 0; i + 1 < hex.length; i += 2) {
-      const code = parseInt(hex.slice(i, i + 2), 16)
-      if (code >= 32 && code <= 126) out += String.fromCharCode(code)
-      else if (code === 10 || code === 13) out += ' '
+    if (hex.length % 4 === 0 && hex.length > 8) {
+      for (let i = 0; i + 3 < hex.length; i += 4) {
+        const code = parseInt(hex.slice(i, i + 4), 16)
+        if (code >= 32 && code <= 126) out += String.fromCharCode(code)
+      }
+    } else {
+      for (let i = 0; i + 1 < hex.length; i += 2) {
+        const code = parseInt(hex.slice(i, i + 2), 16)
+        if (code >= 32 && code <= 126) out += String.fromCharCode(code)
+        else if (code === 10 || code === 13) out += ' '
+      }
     }
     if (out.trim()) chunks.push(out)
+  }
+
+  // Also catch parenthesized text in Tm/Td blocks followed by Tj-like patterns (some generators)
+  // and plain text lines in decompressed content streams
+  return chunks
+}
+
+async function extractTextFromPdfBytes(bytes: Uint8Array): Promise<string> {
+  const latin = new TextDecoder('latin1', { fatal: false }).decode(bytes)
+  const sources: string[] = [latin]
+
+  // Decompress FlateDecode streams (PDF content is often compressed)
+  const streamRe = /<<(.*?)>>\s*stream\r?\n?/gs
+  let sm: RegExpExecArray | null
+  while ((sm = streamRe.exec(latin)) !== null) {
+    const dict = sm[1]
+    if (!/FlateDecode/i.test(dict)) continue
+    const start = sm.index + sm[0].length
+    let end = latin.indexOf('endstream', start)
+    if (end < 0) continue
+    // trim trailing CR/LF before endstream
+    let dataEnd = end
+    if (dataEnd > start && latin[dataEnd - 1] === '\n') dataEnd--
+    if (dataEnd > start && latin[dataEnd - 1] === '\r') dataEnd--
+    const raw = bytes.slice(start, dataEnd)
+    if (raw.length === 0) continue
+    const inflated = await inflatePdfStream(raw)
+    if (inflated) sources.push(inflated)
+  }
+
+  const chunks: string[] = []
+  for (const src of sources) {
+    chunks.push(...extractTextFromPdfString(src))
   }
 
   const joined = chunks.join(' ').replace(/\s{2,}/g, ' ').trim()
   if (joined.length > 40) return joined
 
-  // Fallback: readable ASCII runs
-  const runs = latin.match(/[A-Za-z][A-Za-z0-9@._+\-/# ]{3,}/g) || []
-  return runs.join(' ').replace(/\s{2,}/g, ' ').trim()
+  // Fallback: readable ASCII runs from decompressed sources (skip PDF dict noise)
+  const fallback: string[] = []
+  for (const src of sources) {
+    // ignore obvious PDF structure lines
+    const cleaned = src
+      .replace(/<<[\s\S]*?>>/g, ' ')
+      .replace(/\/\w+/g, ' ')
+      .replace(/\b\d+\s+\d+\s+obj\b/g, ' ')
+      .replace(/\bendobj\b/g, ' ')
+    const runs = cleaned.match(/[A-Za-z][A-Za-z0-9@._+\-/#]{2,}(?: [A-Za-z0-9@._+\-/#]{2,}){0,6}/g) || []
+    for (const r of runs) {
+      const t = r.trim()
+      if (t.length < 3) continue
+      if (/^(obj|endobj|stream|endstream|xref|trailer|startxref|flatedecode|filter|length|type|font|page|parent|resources|contents|media|crop|box|width|height|procset|cid|cmap|adobe|identity|begin|end)$/i.test(t)) continue
+      fallback.push(t)
+    }
+  }
+  return fallback.join(' ').replace(/\s{2,}/g, ' ').trim()
 }
 
 async function extractTextFromDocx(bytes: Uint8Array): Promise<string> {
@@ -198,9 +290,9 @@ async function readFileText(file: File): Promise<{ text: string; note?: string }
   const bytes = new Uint8Array(buf)
 
   if (name.endsWith('.pdf')) {
-    const text = extractTextFromPdfBytes(bytes)
+    const text = await extractTextFromPdfBytes(bytes)
     if (text.length < 40) {
-      return { text, note: 'This PDF was hard to read automatically. Add your target role/skills below for the best match.' }
+      return { text, note: 'This PDF could not be fully read in-browser (it may be scanned/image-based). Type your target role or skills below, or paste resume text.' }
     }
     return { text }
   }
