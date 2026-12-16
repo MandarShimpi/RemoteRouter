@@ -64,11 +64,12 @@ def _matches_remote(job: "Job", remote: str) -> bool:
     return rc in {"true", "false", "remote", "hybrid", "on-site"}
 
 
-def _keyword_search(job: "Job", query: str) -> bool:
-    """Simple case-insensitive keyword search across title, company, tags, and description.
+def _keyword_search(job: "Job", query: str, *, match: str = "all") -> bool:
+    """Case-insensitive keyword search across title, company, tags, and description.
 
-    Matches if any of the fields contain all tokens from the query (AND-like within
-    a field, OR-like across fields). Empty query matches everything.
+    match='all' (default): every token must appear somewhere.
+    match='any': at least one token must appear somewhere.
+    Empty query matches everything.
     """
     if not query or not query.strip():
         return True
@@ -82,12 +83,14 @@ def _keyword_search(job: "Job", query: str) -> bool:
     company = (job.company or "").lower()
     tags = " ".join((t or "").lower() for t in (job.source_tags or []))
     desc = (job.description_text or "").lower()
+    hay = f"{title} {company} {tags} {desc}"
 
-    # Check each token appears in at least one field (OR across fields)
     def token_in_any(token: str) -> bool:
-        return (token in title) or (token in company) or (token in tags) or (token in desc)
+        return token in hay
 
-    # ALL tokens must appear somewhere (possibly in different fields)
+    if match == "any":
+        return any(token_in_any(t) for t in tokens)
+    # default: ALL tokens must appear somewhere
     return all(token_in_any(t) for t in tokens)
 
 
@@ -105,6 +108,7 @@ def filter_jobs(
     posted_before: str | None = None,
     include_expired: bool = False,
     query: str | None = None,
+    match: str = "all",
 ) -> list["Job"]:
     """Apply all text/filter criteria to a job list. Preserves order."""
     result = []
@@ -132,7 +136,7 @@ def filter_jobs(
             continue
         if remote and not _matches_remote(job, remote):
             continue
-        if query and not _keyword_search(job, query):
+        if query and not _keyword_search(job, query, match=match):
             continue
 
         result.append(job)
@@ -144,6 +148,7 @@ def sort_jobs(
     *,
     sort_by: str | None = None,
     sort_reverse: bool = False,
+    query: str | None = None,
 ) -> list["Job"]:
     """Sort jobs by the specified criterion.
 
@@ -152,9 +157,11 @@ def sort_jobs(
     - `relevance`: by a simple rule-based relevance score (title match > company match > tags > description)
     - None: stable insertion order (no reorder)
 
+    When a query is provided, relevance also scores how many query tokens match.
     Deterministic tie-breaking uses job.id (lowercase) as the final key.
     """
     sort_by = (sort_by or "").lower().strip()
+    q_tokens = [t for t in (query or "").lower().split() if t]
 
     if sort_by == "newest":
         key_fn = lambda j: (j.posted_at or __import__("datetime").datetime.min.replace(tzinfo=None), j.id)
@@ -163,33 +170,42 @@ def sort_jobs(
         key_fn = lambda j: (j.posted_at or __import__("datetime").datetime.min.replace(tzinfo=None), j.id)
         reverse = False
     elif sort_by == "relevance":
-        # Simple rule-based relevance: title match > company match > source_tags match > description match
         def relevance_score(j: "Job") -> tuple:
             t = (j.title or "").lower()
             c = (j.company or "").lower()
             tags = " ".join((ts or "").lower() for ts in (j.source_tags or []))
             d = (j.description_text or "").lower()
-            # Title token hit: 4 points per distinct tech term from our TECH_TERM_PATTERNS
             from app.pipeline.relevance import TECH_TERM_PATTERNS as _TTT
 
+            # Query-token matches (most important when user supplied a query)
+            qt_title = sum(1 for tok in q_tokens if tok in t)
+            qt_tags = sum(1 for tok in q_tokens if tok in tags)
+            qt_company = sum(1 for tok in q_tokens if tok in c)
+            qt_desc = sum(1 for tok in q_tokens if tok in d)
+            qt_total = qt_title + qt_tags + qt_company + qt_desc
+
+            # Generic tech-term hits (keeps older behavior useful when no query)
             title_hits = sum(1 for p in _TTT if p.search(t))
             company_hits = sum(1 for p in _TTT if p.search(c))
             tags_hits = sum(1 for p in _TTT if p.search(tags))
             desc_hits = sum(1 for p in _TTT if p.search(d))
-            # Prioritise by category too if available
             cat = (j.category or "").lower()
             cat_hits = sum(1 for p in _TTT if p.search(cat))
-            # Weight: title > company > category > tags > description
+
             return (
-                title_hits * 10000,
-                company_hits * 1000,
-                cat_hits * 100,
-                tags_hits * 10,
+                qt_title * 100000,
+                qt_tags * 10000,
+                qt_total * 1000,
+                qt_company * 100,
+                qt_desc,
+                title_hits * 10,
+                company_hits,
+                cat_hits,
+                tags_hits,
                 desc_hits,
                 j.id,  # deterministic tie-break
             )
 
-        # Sort descending by relevance, then by id for stability
         key_fn = lambda j: relevance_score(j)
         reverse = True
     else:
@@ -197,7 +213,6 @@ def sort_jobs(
         key_fn = lambda j: j.id
         reverse = False
 
-    # Stable sort with deterministic tie-breaking
     result = sorted(jobs, key=key_fn, reverse=reverse)
     return result
 
@@ -216,6 +231,7 @@ def apply_job_filters(
     posted_before: str | None = None,
     include_expired: bool = False,
     query: str | None = None,
+    match: str = "all",
     sort_by: str | None = None,
 ) -> dict[str, any]:
     """Apply filter + sort to a job list and return a dict for the API response.
@@ -235,8 +251,9 @@ def apply_job_filters(
         posted_before=posted_before,
         include_expired=include_expired,
         query=query,
+        match=match,
     )
-    sorted_result = sort_jobs(filtered, sort_by=sort_by)
+    sorted_result = sort_jobs(filtered, sort_by=sort_by, query=query)
     return {
         "jobs": sorted_result,
         "total": len(sorted_result),
@@ -292,6 +309,7 @@ async def list_jobs(
     posted_before: str | None = Query(None, description="Filter by posted date (ISO 8601, inclusive)"),
     include_expired: bool = Query(False, description="Include expired job listings"),
     query: str | None = Query(None, description="Keyword search across title, company, tags, description"),
+    match: str = Query("all", description="Query match mode: all (default, every token) or any (at least one token)"),
     sort_by: str | None = Query(None, description="Sort by: newest, oldest, relevance"),
     refresh: bool = Query(False, description="Force a refetch from sources"),
 ) -> JobsResponse:
@@ -400,6 +418,7 @@ async def list_jobs(
         posted_before=posted_before,
         include_expired=include_expired,
         query=query,
+        match=match,
         sort_by=sort_by,
     )
 

@@ -393,15 +393,18 @@ export const ResumeDrop = () => {
   }
 
   const onMatch = async () => {
-    const q = (keywords.trim() || suggested.slice(0, 4).join(' ')).trim()
+    const q = (keywords.trim() || suggested.slice(0, 5).join(' ')).trim()
     if (!q) {
       setError('Add a resume file or type a target role / skills to match against (e.g. "react frontend", "python backend").')
       return
     }
+    // Use top tokens; "any" match + relevance ranking finds best overlaps.
+    const tokens = q.split(/\s+/).filter(Boolean).slice(0, 6)
+    const query = tokens.join(' ')
     setStatus('matching')
     setError(null)
     try {
-      const params = new URLSearchParams({ query: q, sort_by: 'relevance', limit: '8' })
+      const params = new URLSearchParams({ query, match: 'any', sort_by: 'relevance', limit: '8' })
       const res = await fetch(`${API_URL}/jobs?${params.toString()}`)
       if (!res.ok) throw new Error(`API ${res.status}`)
       const data: JobsResponse = await res.json()
