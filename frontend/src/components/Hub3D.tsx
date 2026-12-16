@@ -3,7 +3,7 @@ import { InteractiveCube } from '@/components/InteractiveCube'
 export const Hub3D = () => {
   return (
     <section id="hub" style={{ background: '#080e0b', padding: '72px 0', color: '#edf6ef' }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
+      <div data-rv style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 32, alignItems: 'center' }}>
           <div>
             <p style={{ color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.14em', fontSize: 12, marginBottom: 12 }}>Under the hood</p>

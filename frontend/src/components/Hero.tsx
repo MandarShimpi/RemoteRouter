@@ -4,7 +4,7 @@ export const Hero = () => {
       <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 60% 50% at 50% -10%, rgba(52,211,153,0.18), transparent 70%)', pointerEvents: 'none' }} />
       <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px', position: 'relative' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 40, alignItems: 'center' }}>
-          <div>
+          <div data-rv>
             <p style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.16em', fontSize: 12, marginBottom: 18, padding: '8px 14px', border: '1px solid #1f3a2f', borderRadius: 999, background: 'rgba(52,211,153,0.06)' }}>
               <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#34d399', boxShadow: '0 0 0 4px rgba(52,211,153,0.12)' }} />
               Remote job discovery, simplified
@@ -29,8 +29,13 @@ export const Hero = () => {
               <span>✓ No paywall</span>
               <span>✓ Direct apply links</span>
             </div>
+
+            <div style={{ marginTop: 36, display: 'flex', alignItems: 'center', gap: 12, color: '#5f7a6d', fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+              <span style={{ width: 1, height: 28, background: 'linear-gradient(to bottom, #34d399, transparent)' }} />
+              <span>Scroll to explore</span>
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <div data-rv style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             {[
               { k: 'Sources', v: '4 boards', s: 'Jobicy, RemoteOK, WWR, Arbeitnow' },
               { k: 'Refresh', v: 'Auto', s: 'Fresh on load + every 5 hrs' },

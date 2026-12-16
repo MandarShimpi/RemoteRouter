@@ -9,7 +9,7 @@ export const Features = () => {
   ]
   return (
     <section id="features" style={{ background: '#080e0b', padding: '72px 0', color: '#edf6ef' }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
+      <div data-rv style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
         <p style={{ color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.14em', fontSize: 12, marginBottom: 12 }}>Features</p>
         <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', lineHeight: 1.1, margin: '0 0 14px', fontWeight: 700 }}>Small tool, big cleanup.</h2>
         <p style={{ color: '#9ca3af', lineHeight: 1.8, maxWidth: 620, marginBottom: 28 }}>The stuff that actually saves you time — nothing decorative.</p>

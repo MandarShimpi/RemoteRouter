@@ -10,7 +10,7 @@ export const Faq = () => {
 
   return (
     <section id="faq" style={{ background: '#080e0b', padding: '72px 0', color: '#edf6ef' }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
+      <div data-rv style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
         <p style={{ color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.14em', fontSize: 12, marginBottom: 12 }}>FAQ</p>
         <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', lineHeight: 1.1, margin: '0 0 24px', fontWeight: 700 }}>Questions, answered.</h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>

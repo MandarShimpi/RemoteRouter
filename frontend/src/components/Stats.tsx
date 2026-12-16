@@ -6,7 +6,7 @@ export const Stats = () => {
   ]
   return (
     <section style={{ background: '#080e0b', padding: '24px 0 8px', color: '#edf6ef' }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
+      <div data-rv style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
           {items.map((it) => (
             <div key={it.label} style={{ background: '#0f1915', border: '1px solid #1b332a', borderRadius: 16, padding: '20px 22px' }}>

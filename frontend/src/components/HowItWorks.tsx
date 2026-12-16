@@ -7,7 +7,7 @@ export const HowItWorks = () => {
   ]
   return (
     <section id="how" style={{ background: '#0a120f', padding: '72px 0', color: '#edf6ef', borderTop: '1px solid #13261d', borderBottom: '1px solid #13261d' }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
+      <div data-rv style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px' }}>
         <p style={{ color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.14em', fontSize: 12, marginBottom: 12 }}>The route</p>
         <h2 style={{ fontSize: 'clamp(28px, 4vw, 44px)', lineHeight: 1.1, margin: '0 0 14px', fontWeight: 700 }}>From noisy boards to one shortlist.</h2>
         <p style={{ color: '#9ca3af', lineHeight: 1.8, maxWidth: 620, marginBottom: 28 }}>A simple pipeline that does the boring work for you.</p>
