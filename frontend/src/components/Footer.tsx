@@ -15,8 +15,8 @@ export const Footer = () => {
           <div style={{ color: '#6ee7b7', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 10 }}>Product</div>
           <div style={{ display: 'grid', gap: 8 }}>
             <a href="/jobs" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Job board</a>
-            <a href="#how" style={{ color: '#cbd5e1', textDecoration: 'none' }}>How it works</a>
-            <a href="#features" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Features</a>
+            <a href="/#how" style={{ color: '#cbd5e1', textDecoration: 'none' }}>How it works</a>
+            <a href="/#features" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Features</a>
           </div>
         </div>
         <div>

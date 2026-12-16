@@ -23,41 +23,204 @@ const STOP = new Set([
   'such','into','about','more','than','also','able','not','but','per','all','any','can','who','what','where','when',
   'their','they','them','she','him','his','her','its','we','us','inc','ltd','llc','company','remote','full','time',
   'part','contract','apply','resume','cv','email','phone','address','name','summary','objective','education','university',
-  'college','bachelor','master','degree','project','projects','worked','working','developer','engineer','engineering'
+  'college','bachelor','master','degree','project','projects','worked','working','developer','engineer','engineering',
+  'page','pages','true','false','type','font','xref','startxref','trailer','stream','endstream','obj','endobj',
+  'length','width','height','media','resources','contents','parent','kids','count','procset','text','image',
+  'document','section','profile','contact','linkedin','github','mailto','https','http','www','com'
 ])
 
+const TECH_HINTS = [
+  'react','typescript','javascript','node','nodejs','nextjs','next','vue','angular','svelte',
+  'python','django','flask','fastapi','java','spring','kotlin','go','golang','rust','ruby','rails','php','laravel',
+  'c++','c#','dotnet','.net','swift','scala',
+  'sql','postgres','postgresql','mysql','mongodb','redis','elasticsearch','graphql','rest','api',
+  'aws','gcp','azure','docker','kubernetes','terraform','linux','ci','cd','devops','sre',
+  'html','css','tailwind','sass','figma','ui','ux','design',
+  'machine','learning','ml','ai','data','analytics','pandas','numpy','pytorch','tensorflow',
+  'mobile','android','ios','flutter','reactnative',
+  'testing','jest','cypress','playwright','qa','security','blockchain','solidity'
+]
+
+function normalizeToken(w: string) {
+  return w.toLowerCase().replace(/^[^a-z0-9+#.]+|[^a-z0-9+#.]+$/g, '')
+}
+
 function extractKeywords(text: string): string[] {
-  const words = (text.toLowerCase().match(/[a-z][a-z+#.\-]{2,}/g) || [])
-    .filter(w => !STOP.has(w) && !/^\d+$/.test(w))
+  const lower = text.toLowerCase()
+  const words = (lower.match(/[a-z][a-z+#.\-]{1,}/g) || [])
+    .map(normalizeToken)
+    .filter(w => w.length >= 2 && !STOP.has(w) && !/^\d+$/.test(w))
+
   const counts = new Map<string, number>()
   for (const w of words) counts.set(w, (counts.get(w) || 0) + 1)
+
+  // Boost known tech terms that appear in the text.
+  for (const hint of TECH_HINTS) {
+    const re = new RegExp(`(^|[^a-z0-9])${hint.replace(/[.+#]/g, '\\$&')}([^a-z0-9]|$)`, 'i')
+    if (re.test(lower)) counts.set(hint, (counts.get(hint) || 0) + 6)
+  }
+
+  // Also pick up multi-word-ish common phrases by checking presence.
+  const phrases = ['full stack', 'front end', 'back end', 'data engineer', 'data scientist', 'product designer', 'project manager']
+  for (const p of phrases) {
+    if (lower.includes(p)) {
+      for (const part of p.split(' ')) if (!STOP.has(part)) counts.set(part, (counts.get(part) || 0) + 4)
+    }
+  }
+
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)
     .map(([w]) => w)
-    .slice(0, 8)
+    .slice(0, 10)
 }
 
-async function readFileText(file: File): Promise<string> {
+function decodePdfTextBytes(s: string) {
+  // handle common PDF escape sequences
+  return s
+    .replace(/\\n/g, ' ')
+    .replace(/\\r/g, ' ')
+    .replace(/\\t/g, ' ')
+    .replace(/\\\(/g, '(')
+    .replace(/\\\)/g, ')')
+    .replace(/\\\\/g, '\\')
+    .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)))
+}
+
+function extractTextFromPdfBytes(bytes: Uint8Array): string {
+  const latin = Array.from(bytes).map(b => (b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9 ? String.fromCharCode(b) : ' ').join('')
+  const chunks: string[] = []
+
+  // TJ arrays: [(Hello) -200 (World)] TJ
+  const tjArrayRe = /\[((?:\([^()\\]*(?:\\.[^()\\]*)*\)|<[^>]*>|\s|-?\d+\.?\d*)*)\]\s*TJ/g
+  let m: RegExpExecArray | null
+  while ((m = tjArrayRe.exec(latin)) !== null) {
+    const inner = m[1]
+    const strRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9A-Fa-f]+)>/g
+    let sm: RegExpExecArray | null
+    let part = ''
+    while ((sm = strRe.exec(inner)) !== null) {
+      if (sm[1] != null) part += decodePdfTextBytes(sm[1])
+      else if (sm[2]) {
+        const hex = sm[2].replace(/\s+/g, '')
+        for (let i = 0; i + 1 < hex.length; i += 2) {
+          const code = parseInt(hex.slice(i, i + 2), 16)
+          if (code >= 32 && code <= 126) part += String.fromCharCode(code)
+        }
+      }
+    }
+    if (part.trim()) chunks.push(part)
+  }
+
+  // Simple Tj strings: (Hello World) Tj
+  const tjRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g
+  while ((m = tjRe.exec(latin)) !== null) {
+    const t = decodePdfTextBytes(m[1]).trim()
+    if (t) chunks.push(t)
+  }
+
+  // Hex Tj: <48656C6C6F> Tj
+  const hexTjRe = /<([0-9A-Fa-f\s]+)>\s*Tj/g
+  while ((m = hexTjRe.exec(latin)) !== null) {
+    const hex = m[1].replace(/\s+/g, '')
+    let out = ''
+    for (let i = 0; i + 1 < hex.length; i += 2) {
+      const code = parseInt(hex.slice(i, i + 2), 16)
+      if (code >= 32 && code <= 126) out += String.fromCharCode(code)
+      else if (code === 10 || code === 13) out += ' '
+    }
+    if (out.trim()) chunks.push(out)
+  }
+
+  const joined = chunks.join(' ').replace(/\s{2,}/g, ' ').trim()
+  if (joined.length > 40) return joined
+
+  // Fallback: readable ASCII runs
+  const runs = latin.match(/[A-Za-z][A-Za-z0-9@._+\-/# ]{3,}/g) || []
+  return runs.join(' ').replace(/\s{2,}/g, ' ').trim()
+}
+
+async function extractTextFromDocx(bytes: Uint8Array): Promise<string> {
+  // DOCX is a ZIP. Try to use DecompressionStream to inflate document.xml if stored deflated.
+  // Minimal ZIP scan: find local file headers and extract word/document.xml.
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const decoder = new TextDecoder('utf-8', { fatal: false })
+  const readStr = (off: number, len: number) => decoder.decode(bytes.slice(off, off + len))
+
+  let docXml = ''
+  for (let i = 0; i < bytes.length - 30; i++) {
+    if (view.getUint32(i, true) !== 0x04034b50) continue // local file header
+    const method = view.getUint16(i + 8, true)
+    const compSize = view.getUint32(i + 18, true)
+    const nameLen = view.getUint16(i + 26, true)
+    const extraLen = view.getUint16(i + 28, true)
+    const name = readStr(i + 30, nameLen)
+    const dataStart = i + 30 + nameLen + extraLen
+    const data = bytes.slice(dataStart, dataStart + compSize)
+    if (name === 'word/document.xml') {
+      if (method === 0) {
+        docXml = decoder.decode(data)
+      } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+        try {
+          const ds = new DecompressionStream('deflate-raw')
+          const stream = new Blob([data as unknown as BlobPart]).stream().pipeThrough(ds)
+          docXml = await new Response(stream).text()
+        } catch {
+          // fallback below
+        }
+      }
+      break
+    }
+  }
+
+  if (docXml) {
+    // Pull text from <w:t> tags
+    const texts: string[] = []
+    const re = /<w:t[^>]*>([\s\S]*?)<\/w:t>/g
+    let tm: RegExpExecArray | null
+    while ((tm = re.exec(docXml)) !== null) texts.push(tm[1])
+    const out = texts.join(' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#\d+;/g, ' ').replace(/\s{2,}/g, ' ').trim()
+    if (out.length > 20) return out
+  }
+
+  // Fallback: readable runs
+  const latin = Array.from(bytes).map(b => (b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9 ? String.fromCharCode(b) : ' ').join('')
+  const runs = latin.match(/[A-Za-z][A-Za-z0-9@._+\-/# ]{3,}/g) || []
+  return runs.join(' ').replace(/\s{2,}/g, ' ').trim()
+}
+
+async function readFileText(file: File): Promise<{ text: string; note?: string }> {
   const name = file.name.toLowerCase()
   if (name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.csv')) {
-    return await file.text()
+    return { text: await file.text() }
   }
-  // Best-effort extraction for PDF/DOC/DOCX: pull readable strings from bytes.
+
   const buf = await file.arrayBuffer()
   const bytes = new Uint8Array(buf)
-  let latin = ''
-  for (let i = 0; i < bytes.length; i++) {
-    const b = bytes[i]
-    latin += (b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9 ? String.fromCharCode(b) : ' '
+
+  if (name.endsWith('.pdf')) {
+    const text = extractTextFromPdfBytes(bytes)
+    if (text.length < 40) {
+      return { text, note: 'This PDF was hard to read automatically. Add your target role/skills below for the best match.' }
+    }
+    return { text }
   }
-  // Also try UTF-16LE-ish runs (common in docx/xml payloads)
-  const utf8 = new TextDecoder('utf-8', { fatal: false }).decode(bytes)
-  const combined = `${utf8}\n${latin}`
-  const cleaned = combined
-    .replace(/[^\x20-\x7E\n]+/g, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim()
-  return cleaned.slice(0, 20000)
+
+  if (name.endsWith('.docx')) {
+    const text = await extractTextFromDocx(bytes)
+    if (text.length < 40) {
+      return { text, note: 'This DOCX was hard to read automatically. Add your target role/skills below for the best match.' }
+    }
+    return { text }
+  }
+
+  if (name.endsWith('.doc')) {
+    const latin = Array.from(bytes).map(b => (b >= 32 && b <= 126) || b === 10 || b === 13 ? String.fromCharCode(b) : ' ').join('')
+    const runs = latin.match(/[A-Za-z][A-Za-z0-9@._+\-/# ]{3,}/g) || []
+    const text = runs.join(' ').replace(/\s{2,}/g, ' ').trim()
+    return { text, note: text.length < 40 ? 'Legacy .doc files are hard to parse in-browser. For best results use PDF/DOCX/TXT or type skills below.' : undefined }
+  }
+
+  return { text: await file.text().catch(() => '') }
 }
 
 export const ResumeDrop = () => {
@@ -67,6 +230,7 @@ export const ResumeDrop = () => {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<'idle' | 'reading' | 'matching' | 'done' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
   const [matches, setMatches] = useState<Job[]>([])
   const [dragOver, setDragOver] = useState(false)
 
@@ -76,16 +240,21 @@ export const ResumeDrop = () => {
     if (!f) return
     setFile(f)
     setError(null)
+    setNote(null)
     setMatches([])
     setStatus('reading')
     try {
-      const text = await readFileText(f)
-      setRawText(text)
-      const kws = extractKeywords(text)
-      setKeywords(prev => prev.trim() ? prev : kws.slice(0, 5).join(' '))
+      const { text, note: n } = await readFileText(f)
+      const nameHints = f.name.replace(/\.[^.]+$/, ' ').replace(/[_\-]+/g, ' ')
+      const combined = `${text}\n${nameHints}`
+      setRawText(combined)
+      const kws = extractKeywords(combined)
+      // Always auto-fill with detected keywords (user can edit).
+      if (kws.length > 0) setKeywords(kws.slice(0, 5).join(' '))
+      setNote(n || null)
       setStatus('idle')
-      if (!text.trim()) {
-        setError('Could not read much text from this file. Type a few skills or a target role below.')
+      if (kws.length === 0) {
+        setNote('I could not detect clear keywords from this file. Type your target role or skills below (for example: "react typescript frontend").')
       }
     } catch {
       setError('Could not read this file. Try a TXT/PDF/DOCX or type your skills below.')
@@ -94,9 +263,9 @@ export const ResumeDrop = () => {
   }
 
   const onMatch = async () => {
-    const q = keywords.trim() || suggested.slice(0, 4).join(' ')
+    const q = (keywords.trim() || suggested.slice(0, 4).join(' ')).trim()
     if (!q) {
-      setError('Add a resume file or type a target role / skills to match against.')
+      setError('Add a resume file or type a target role / skills to match against (e.g. "react frontend", "python backend").')
       return
     }
     setStatus('matching')
@@ -109,12 +278,12 @@ export const ResumeDrop = () => {
       const list = data.jobs || []
       setMatches(list)
       setStatus('done')
-      if (list.length === 0) setError('No close matches found. Try broader keywords (e.g. "frontend react" or "python backend").')
+      if (list.length === 0) setError('No close matches found. Try broader keywords (e.g. "frontend", "python", "designer").')
     } catch (e: any) {
       setStatus('error')
-      setError(e?.message?.includes('fetch') || e?.name === 'TypeError'
+      setError(e?.name === 'TypeError'
         ? 'Could not reach the job API. Start the backend, then try again. Your file stayed local.'
-        : 'Something went wrong while matching. Please try again.')
+        : `Something went wrong while matching (${e?.message || 'unknown error'}).`)
     }
   }
 
@@ -140,6 +309,28 @@ export const ResumeDrop = () => {
                 <div style={{ color: '#86a094', fontSize: 12, marginTop: 4 }}>{(file.size / 1024).toFixed(1)} KB · {status === 'reading' ? 'reading…' : 'ready to match'}</div>
               </div>
             )}
+
+            {suggested.length > 0 && (
+              <div style={{ marginTop: 18 }}>
+                <div style={{ color: '#9fb3a8', fontSize: 12, marginBottom: 8, fontWeight: 600 }}>Detected keywords (click to use)</div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {suggested.slice(0, 8).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => setKeywords((prev) => {
+                        const parts = prev.split(/\s+/).filter(Boolean)
+                        if (parts.includes(s)) return prev
+                        return [...parts, s].slice(0, 8).join(' ')
+                      })}
+                      style={{ fontSize: 11, padding: '6px 10px', borderRadius: 999, background: keywords.includes(s) ? 'rgba(52,211,153,0.16)' : '#132a20', color: '#a7f3d0', border: '1px solid #1f4a38', cursor: 'pointer' }}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div style={{ background: '#0f1915', border: '1px solid #1b332a', borderRadius: 20, padding: 24 }}>
@@ -151,7 +342,7 @@ export const ResumeDrop = () => {
             >
               <input
                 type="file"
-                accept=".pdf,.doc,.docx,.txt,.md"
+                accept=".pdf,.doc,.docx,.txt,.md,.csv"
                 style={{ display: 'none' }}
                 onClick={(e) => { (e.currentTarget as HTMLInputElement).value = '' }}
                 onChange={(e) => handleFile(e.target.files?.[0] || null)}
@@ -162,7 +353,7 @@ export const ResumeDrop = () => {
             </label>
 
             <div style={{ marginBottom: 12 }}>
-              <label htmlFor="match-keywords" style={{ display: 'block', color: '#9fb3a8', fontSize: 12, marginBottom: 6, fontWeight: 600 }}>Target role / skills</label>
+              <label htmlFor="match-keywords" style={{ display: 'block', color: '#9fb3a8', fontSize: 12, marginBottom: 6, fontWeight: 600 }}>Target role / skills (used for matching)</label>
               <input
                 id="match-keywords"
                 value={keywords}
@@ -170,13 +361,23 @@ export const ResumeDrop = () => {
                 placeholder="e.g. frontend react typescript"
                 style={{ width: '100%', padding: '12px 14px', border: '1px solid #264235', borderRadius: 10, background: '#08110d', color: '#edf6ef', fontSize: 14, boxSizing: 'border-box' }}
               />
-              {suggested.length > 0 && !keywords.trim() && (
-                <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {suggested.slice(0, 5).map(s => (
-                    <button key={s} type="button" onClick={() => setKeywords(suggested.slice(0, 5).join(' '))} style={{ fontSize: 11, padding: '5px 9px', borderRadius: 999, background: '#132a20', color: '#a7f3d0', border: '1px solid #1f4a38', cursor: 'pointer' }}>{s}</button>
-                  ))}
-                </div>
-              )}
+              <div style={{ marginTop: 8, color: '#6f857a', fontSize: 12, lineHeight: 1.6 }}>
+                Tip: use 2–5 keywords (role + main skills) for the best results.
+              </div>
+              <details style={{ marginTop: 10 }}>
+                <summary style={{ color: '#86a094', fontSize: 12, cursor: 'pointer', userSelect: 'none' }}>Paste resume text instead</summary>
+                <textarea
+                  placeholder="Paste your resume text here..."
+                  rows={5}
+                  onChange={(e) => {
+                    const text = e.target.value
+                    setRawText(text)
+                    const kws = extractKeywords(text)
+                    if (kws.length > 0) setKeywords(kws.slice(0, 5).join(' '))
+                  }}
+                  style={{ marginTop: 10, width: '100%', padding: '12px 14px', border: '1px solid #264235', borderRadius: 10, background: '#08110d', color: '#edf6ef', fontSize: 13, boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit' }}
+                />
+              </details>
             </div>
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -186,6 +387,7 @@ export const ResumeDrop = () => {
               </button>
             </div>
 
+            {note && <p style={{ color: '#86a094', fontSize: 12, lineHeight: 1.7, margin: '14px 0 0' }}>{note}</p>}
             {error && <p style={{ color: '#fbbf24', fontSize: 12, lineHeight: 1.7, margin: '14px 0 0' }}>{error}</p>}
             <p style={{ color: '#7f968a', fontSize: 12, lineHeight: 1.7, margin: '14px 0 0' }}>
               Your file is read locally to pick out keywords. Matching runs against the live catalog.
@@ -218,3 +420,5 @@ export const ResumeDrop = () => {
     </section>
   )
 }
+
+

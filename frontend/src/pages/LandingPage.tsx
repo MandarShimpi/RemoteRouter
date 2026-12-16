@@ -56,7 +56,7 @@ export function LandingPage() {
             <a href="/jobs" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, padding: '0 22px', borderRadius: 999, background: '#34d399', color: '#052e1a', fontWeight: 700, textDecoration: 'none' }}>
               Explore jobs →
             </a>
-            <a href="#how" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, padding: '0 22px', borderRadius: 999, border: '1px solid #294235', color: '#edf6ef', textDecoration: 'none', background: 'rgba(255,255,255,0.02)' }}>
+            <a href="/#how" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, padding: '0 22px', borderRadius: 999, border: '1px solid #294235', color: '#edf6ef', textDecoration: 'none', background: 'rgba(255,255,255,0.02)' }}>
               See the route
             </a>
           </div>

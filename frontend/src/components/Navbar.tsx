@@ -7,11 +7,11 @@ export const Navbar = () => {
           RemoteRouter
         </a>
         <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap', fontSize: 14 }}>
-          <a href="#how" style={{ color: '#b7c7bf', textDecoration: 'none' }}>The route</a>
-          <a href="#features" style={{ color: '#b7c7bf', textDecoration: 'none' }}>Features</a>
-          <a href="#why" style={{ color: '#b7c7bf', textDecoration: 'none' }}>Why us</a>
-          <a href="#hub" style={{ color: '#b7c7bf', textDecoration: 'none' }}>3D hub</a>
-          <a href="#faq" style={{ color: '#b7c7bf', textDecoration: 'none' }}>FAQ</a>
+          <a href="/#how" style={{ color: '#b7c7bf', textDecoration: 'none' }}>The route</a>
+          <a href="/#features" style={{ color: '#b7c7bf', textDecoration: 'none' }}>Features</a>
+          <a href="/#why" style={{ color: '#b7c7bf', textDecoration: 'none' }}>Why us</a>
+          <a href="/#hub" style={{ color: '#b7c7bf', textDecoration: 'none' }}>3D hub</a>
+          <a href="/#faq" style={{ color: '#b7c7bf', textDecoration: 'none' }}>FAQ</a>
           <a href="/jobs" style={{ color: '#052e1a', background: '#34d399', padding: '10px 16px', borderRadius: 999, textDecoration: 'none', fontWeight: 700 }}>Open board</a>
         </div>
       </div>
