@@ -90,6 +90,8 @@ export function JobsPage() {
   const [view, setView] = useState<ViewMode>(((params.get('view') as ViewMode) || 'all'))
   const [visibleCount, setVisibleCount] = useState(12)
   const [meta, setMeta] = useState<{ fetched_at?: string | null; duplicates_removed?: number; stale?: boolean }>({})
+  const [sources, setSources] = useState<{ source: string; ok: boolean; count: number; error?: string | null }[]>([])
+  const [showSources, setShowSources] = useState(false)
   const [saved, setSaved] = useState<Set<string>>(() => loadSet('rr.saved'))
   const [applied, setApplied] = useState<Set<string>>(() => loadSet('rr.applied'))
   const [hidden, setHidden] = useState<Set<string>>(() => loadSet('rr.hidden'))
@@ -125,6 +127,7 @@ export function JobsPage() {
       setJobs(data.jobs || [])
       setTotal(data.total || 0)
       setMeta({ fetched_at: data.fetched_at, duplicates_removed: data.duplicates_removed, stale: data.stale })
+      setSources((data.sources as any) || [])
     } catch (e: any) {
       setError(e?.message || 'Could not load jobs. Make sure the backend is running.')
       setJobs([])
@@ -247,9 +250,24 @@ export function JobsPage() {
                 {meta.fetched_at ? <span> · updated {timeAgo(meta.fetched_at)}</span> : null}
                 {meta.stale ? <span style={{ color: '#fbbf24' }}> · refreshing</span> : null}
               </div>
+              <button onClick={() => setShowSources(v => !v)} style={{ background: 'transparent', border: 'none', color: '#9fb3a8', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: 0 }}>{showSources ? 'Hide sources' : 'Sources'}</button>
               <button onClick={() => fetchJobs({ refresh: true })} style={{ background: 'transparent', border: 'none', color: '#34d399', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: 0 }}>Refresh feed</button>
             </div>
           </div>
+
+          {showSources && sources.length > 0 && (
+            <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+              {sources.map((s: any) => (
+                <div key={s.source} style={{ background: '#0f1915', border: '1px solid #1b332a', borderRadius: 12, padding: '10px 12px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 4 }}>
+                    <span style={{ color: '#edf6ef', fontSize: 13, fontWeight: 600 }}>{s.source}</span>
+                    <span style={{ width: 8, height: 8, borderRadius: 999, background: s.ok ? '#34d399' : '#f87171', boxShadow: s.ok ? '0 0 0 3px rgba(52,211,153,0.12)' : '0 0 0 3px rgba(248,113,113,0.12)' }} />
+                  </div>
+                  <div style={{ color: '#86a094', fontSize: 12 }}>{s.count ?? 0} jobs{s.error ? ` · ${String(s.error).slice(0, 40)}` : ''}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
