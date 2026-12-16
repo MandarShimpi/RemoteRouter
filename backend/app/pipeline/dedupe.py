@@ -14,6 +14,7 @@ from rapidfuzz import fuzz
 
 from app.models import Job, SourceReference
 
+
 TRACKING_PARAMS = {
     "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
     "ref", "source", "fbclid", "gclid",

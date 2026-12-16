@@ -22,7 +22,7 @@ NON_TECH_TITLE = re.compile(
     r"brand|graphic|motion|visual|designer|design lead|art director|illustrator|"
     r"account executive|account manager|sales|business development|marketing|"
     r"recruiter|recruiting|talent acquisition|human resources|\bhr\b|"
-    r"copywriter|writer|editor|journalist|content strategist|content analyst|"
+    "copywriter|writer|editor|journalist|content strategist|content analyst|"
     r"web content|data entry|proctor|coordinator|"
     r"customer success|customer support|support specialist|"
     r"accountant|lawyer|legal|paralegal|therapist|physician|nurse|"

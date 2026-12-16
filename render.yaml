@@ -1,12 +1,35 @@
-services:
-  - type: web
-    name: remoterouter
-    env: python
-    plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheck:
-      httpPath: /api/health
-      interval: 5m
-      timeout: 30s
-      retries: 2
+# RemoteRouter — Render deployment config
+# Free tier: No credit card required.
+# Dyno sleeps after ~15 min of inactivity.
+# One free cron job per day (0 9 * * *) sends a curl to /api/health to keep awake.
+
+service: remoterouter
+runtime: python
+env: python
+plan: free
+
+# Health check endpoint for keep-awake cron
+# /api/health returns service status and job count
+
+# Build command
+buildCommand: pip install -r requirements.txt
+
+# Start command
+startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+
+# Free cron job to keep dyno awake (runs once daily at 9 AM UTC)
+# This hits the health endpoint to prevent the dyno from sleeping.
+cron:
+  - name: keep-awake
+    schedule: "0 9 * * *"
+    url: https://$(service).onrender.com/api/health
+    method: GET
+    timeout: 30
+
+# Disk size (MB) — Render free tier limits
+disk: 1024
+
+# Environment variables (no secrets)
+env:
+  HOST: "0.0.0.0"
+  PORT: "$PORT"

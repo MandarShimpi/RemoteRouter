@@ -1,24 +1,36 @@
-import React from 'react';
-import { Globe2 } from 'lucide-react';
-
-const Footer: React.FC = () => {
+export const Footer = () => {
   return (
-    <footer className="border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <Globe2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">RemoteRouter</span>
-            <span className="text-xs text-gray-400 dark:text-gray-500">— Remote technology jobs, aggregated.</span>
+    <footer style={{ background: '#060b09', color: '#edf6ef', padding: '40px 0', borderTop: '1px solid #163024' }}>
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 24, alignItems: 'start' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800, fontSize: 20, marginBottom: 10 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: '#34d399' }} />
+            RemoteRouter
           </div>
-          <div className="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-            <a href="https://remoterouter-1.onrender.com/docs" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 dark:hover:text-blue-400">API Docs</a>
-            <a href="https://github.com/MandarShimpi/RemoteRouter" target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 dark:hover:text-blue-400">GitHub</a>
+          <p style={{ color: '#86a094', lineHeight: 1.7, margin: 0, maxWidth: 320 }}>
+            Every remote tech job, routed to one place. Built for focused job search.
+          </p>
+        </div>
+        <div>
+          <div style={{ color: '#6ee7b7', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 10 }}>Product</div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <a href="/jobs" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Job board</a>
+            <a href="#how" style={{ color: '#cbd5e1', textDecoration: 'none' }}>How it works</a>
+            <a href="#features" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Features</a>
+          </div>
+        </div>
+        <div>
+          <div style={{ color: '#6ee7b7', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 10 }}>Legal</div>
+          <div style={{ display: 'grid', gap: 8 }}>
+            <a href="/privacy" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Privacy</a>
+            <a href="/terms" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Terms</a>
           </div>
         </div>
       </div>
+      <div style={{ maxWidth: 1100, margin: '24px auto 0', padding: '18px 24px 0', borderTop: '1px solid #13261d', color: '#7f968a', fontSize: 14, display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <span>© 2026 RemoteRouter. Built with Python/FastAPI.</span>
+        <span>Made by <span style={{ color: '#a7f3d0' }}>Mandar</span>. No data is stored about you.</span>
+      </div>
     </footer>
-  );
-};
-
-export default Footer;
+  )
+}

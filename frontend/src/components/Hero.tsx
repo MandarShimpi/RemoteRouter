@@ -1,63 +1,51 @@
-import React from 'react';
-import { X, Moon, Sun, Filter, SortAsc, SortDesc } from 'lucide-react';
-
-interface HeroProps {
-  isDark?: boolean;
-  toggleTheme?: () => void;
-}
-
-const Hero: React.FC<HeroProps> = ({ isDark = false, toggleTheme }) => {
+export const Hero = () => {
   return (
-    <section className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col lg:flex-row items-center justify-between py-8">
-          <div className="flex items-center gap-3">
-            <Moon className="h-6 w-6 text-gray-600 hover:text-primary transition-colors" />
-            <span className="font-xl font-medium text-gray-900">RemoteRouter</span>
+    <section style={{ background: '#080e0b', color: '#edf6ef', padding: '88px 0 56px', position: 'relative', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 60% 50% at 50% -10%, rgba(52,211,153,0.18), transparent 70%)', pointerEvents: 'none' }} />
+      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 24px', position: 'relative' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 40, alignItems: 'center' }}>
+          <div>
+            <p style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.16em', fontSize: 12, marginBottom: 18, padding: '8px 14px', border: '1px solid #1f3a2f', borderRadius: 999, background: 'rgba(52,211,153,0.06)' }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#34d399', boxShadow: '0 0 0 4px rgba(52,211,153,0.12)' }} />
+              Remote job discovery, simplified
+            </p>
+            <h1 style={{ fontSize: 'clamp(36px, 6vw, 68px)', lineHeight: 0.98, margin: '0 0 20px', fontWeight: 800, letterSpacing: '-0.04em', maxWidth: 760 }}>
+              Every remote tech job,{' '}
+              <span style={{ color: '#34d399' }}>routed to one place.</span>
+            </h1>
+            <p style={{ color: '#9ca3af', fontSize: 18, lineHeight: 1.8, maxWidth: 620, margin: '0 0 28px' }}>
+              We pull fresh openings from four public boards, dedupe the noise, and rank what matters — so you can spend time applying, not tab-hopping.
+            </p>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <a href="/jobs" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, padding: '0 22px', borderRadius: 999, background: '#34d399', color: '#052e1a', fontWeight: 700, textDecoration: 'none' }}>
+                Explore jobs →
+              </a>
+              <a href="#how" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, padding: '0 22px', borderRadius: 999, border: '1px solid #294235', color: '#edf6ef', textDecoration: 'none', background: 'rgba(255,255,255,0.02)' }}>
+                See the route
+              </a>
+            </div>
+            <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 28, color: '#86a094', fontSize: 14 }}>
+              <span>✓ No sign-up</span>
+              <span>✓ No paywall</span>
+              <span>✓ Direct apply links</span>
+            </div>
           </div>
-
-          <div className="hidden lg:block items-center gap-4">
-            <Filter className="h-5 w-5 text-gray-500" />
-            <span className="text-sm text-gray-500">Featured jobs</span>
-
-            <SortAsc className="h-4 w-4 text-gray-500 hover:text-primary transition-colors" />
-            <span className="text-sm text-gray-500">Sort: Newest</span>
-
-            <Sun className="h-5 w-5 text-gray-500 hidden lg:block hover:text-primary" />
-            <Moon className="h-5 w-5 text-gray-500 lg:hidden" />
-          </div>
-
-          <div className="flex items-center gap-3">
-            {toggleTheme && (
-              <button
-                onClick={toggleTheme}
-                className="rounded-lg border border-gray-300 px-3 py-1 text-xs text-gray-500 hover:bg-gray-100 transition-colors"
-                aria-label="Toggle dark mode"
-              >
-                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
-            )}
-            <X className="h-4 w-4 text-gray-400 hover:text-red-500 p-1 rounded-lg transition-colors" />
-          </div>
-        </div>
-
-        <div className="lg:pt-16 lg:pb-12">
-          <h1 className="text-4xl font-bold text-gray-900 mb-4 line-clamp-2">
-            Find the perfect remote job
-          </h1>
-          <p className="text-lg text-gray-500 mb-6 line-clamp-3">
-            We connect talented developers with top companies around the world.
-            All positions are remote-first with competitive salaries and benefits.
-          </p>
-
-          <div className="flex gap-3">
-            <SortDesc className="h-4 w-4 text-gray-500 hover:text-primary transition-colors" />
-            <SortAsc className="h-4 w-4 text-gray-500 hover:text-primary transition-colors" />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            {[
+              { k: 'Sources', v: '4 boards', s: 'Jobicy, RemoteOK, WWR, Arbeitnow' },
+              { k: 'Refresh', v: 'Auto', s: 'Fresh on load + every 5 hrs' },
+              { k: 'Deduped', v: '1 → 1', s: 'Same role merged into one card' },
+              { k: 'Scoring', v: 'Transparent', s: 'Rule-based, no black box' },
+            ].map((card) => (
+              <div key={card.k} style={{ background: 'linear-gradient(180deg, rgba(18,30,24,0.95), rgba(10,18,14,0.95))', border: '1px solid #1f3a2f', borderRadius: 18, padding: 20, minHeight: 140 }}>
+                <div style={{ color: '#6ee7b7', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>{card.k}</div>
+                <div style={{ fontSize: 28, fontWeight: 700, color: '#edf6ef', marginBottom: 8 }}>{card.v}</div>
+                <div style={{ color: '#8fa79a', fontSize: 13, lineHeight: 1.6 }}>{card.s}</div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
     </section>
-  );
-};
-
-export default Hero;
+  )
+}

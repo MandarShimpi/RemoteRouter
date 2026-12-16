@@ -10,22 +10,22 @@ from app.store import JobStore
 router = APIRouter()
 
 
-def _matches_source(job: Job, source: str) -> bool:
+def _matches_source(job: "Job", source: str) -> bool:
     """Check if job matches the source filter (case-insensitive)."""
     return job.source.casefold() == source.casefold()
 
 
-def _matches_category(job: Job, category: str) -> bool:
+def _matches_category(job: "Job", category: str) -> bool:
     """Check if job matches the category filter (case-insensitive)."""
     return job.category.casefold() == category.casefold()
 
 
-def _matches_company(job: Job, company: str) -> bool:
+def _matches_company(job: "Job", company: str) -> bool:
     """Check if job matches the company filter (case-insensitive, substring)."""
     return company.casefold() in job.company.casefold()
 
 
-def _matches_location(job: Job, location: str) -> bool:
+def _matches_location(job: "Job", location: str) -> bool:
     """Check if job matches the location filter (case-insensitive, substring)."""
     if not location:
         return True
@@ -33,21 +33,21 @@ def _matches_location(job: Job, location: str) -> bool:
     return location.casefold() in loc_cf
 
 
-def _matches_experience(job: Job, experience: str) -> bool:
+def _matches_experience(job: "Job", experience: str) -> bool:
     """Check if job matches the experience filter (case-insensitive, substring)."""
     if not experience:
         return True
     return experience.casefold() in (job.experience or "").casefold()
 
 
-def _matches_job_type(job: Job, job_type: str) -> bool:
+def _matches_job_type(job: "Job", job_type: str) -> bool:
     """Check if job matches the job_type filter (case-insensitive, substring)."""
     if not job_type:
         return True
     return job_type.casefold() in (job.job_type or "").casefold()
 
 
-def _matches_remote(job: Job, remote: str) -> bool:
+def _matches_remote(job: "Job", remote: str) -> bool:
     """Check if job matches the remote filter.
 
     Accepts "true", "false", "remote", "hybrid", "on-site".
@@ -64,49 +64,7 @@ def _matches_remote(job: Job, remote: str) -> bool:
     return rc in {"true", "false", "remote", "hybrid", "on-site"}
 
 
-def _matches_posted_date_range(
-    job: Job,
-    posted_after,
-    posted_before,
-) -> bool:
-    """Check if job's posted_at falls within the specified range (aware UTC)."""
-    posted = job.posted_at
-    if posted is None:
-        # Conservative: include jobs with no posted_at when range is unspecified,
-        # but exclude if a bound is explicitly set and we can't compare.
-        if posted_after is not None or posted_before is not None:
-            return False
-        return True
-    # Ensure comparison-aware
-    try:
-        pa = posted_after if posted_after is not None else posted.minus(days=365)  # noqa: F821
-        pb = posted_before if posted_before is not None else posted.plus(days=365)  # noqa: F821
-    except Exception:
-        return True
-    # We'll do simple comparison below; just ensure tz-awareness
-    try:
-        pt = posted
-        if posted_after is not None:
-            pa = posted_after
-            if pa.tzinfo is None:
-                pa = pa.replace(tzinfo=timezone.utc)
-            pt = posted
-            if pt.tzinfo is None:
-                pt = pt.replace(tzinfo=timezone.utc)
-            if pt < pa:
-                return False
-        if posted_before is not None:
-            pb = posted_before
-            if pb.tzinfo is None:
-                pb = pb.replace(tzinfo=timezone.utc)
-            if pt > pb:
-                return False
-    except Exception:
-        pass
-    return True
-
-
-def _keyword_search(job: Job, query: str) -> bool:
+def _keyword_search(job: "Job", query: str) -> bool:
     """Simple case-insensitive keyword search across title, company, tags, and description.
 
     Matches if any of the fields contain all tokens from the query (AND-like within
@@ -133,13 +91,8 @@ def _keyword_search(job: Job, query: str) -> bool:
     return all(token_in_any(t) for t in tokens)
 
 
-# ---------------------------------------------------------------------------
-# Filter + sort helpers applied to a job list
-# ---------------------------------------------------------------------------
-
-
 def filter_jobs(
-    jobs: list[Job],
+    jobs: list["Job"],
     *,
     source: str | None = None,
     category: str | None = None,
@@ -152,7 +105,7 @@ def filter_jobs(
     posted_before: str | None = None,
     include_expired: bool = False,
     query: str | None = None,
-) -> list[Job]:
+) -> list["Job"]:
     """Apply all text/filter criteria to a job list. Preserves order."""
     result = []
     for job in jobs:
@@ -187,11 +140,11 @@ def filter_jobs(
 
 
 def sort_jobs(
-    jobs: list[Job],
+    jobs: list["Job"],
     *,
     sort_by: str | None = None,
     sort_reverse: bool = False,
-) -> list[Job]:
+) -> list["Job"]:
     """Sort jobs by the specified criterion.
 
     - `newest`: by posted_at descending (most recent first)
@@ -201,19 +154,17 @@ def sort_jobs(
 
     Deterministic tie-breaking uses job.id (lowercase) as the final key.
     """
-    import fnmatch
-
     sort_by = (sort_by or "").lower().strip()
 
     if sort_by == "newest":
-        key_fn = lambda j: (j.posted_at or datetime.min.replace(tzinfo=None), j.id)
+        key_fn = lambda j: (j.posted_at or __import__("datetime").datetime.min.replace(tzinfo=None), j.id)
         reverse = True  # newest first
     elif sort_by == "oldest":
-        key_fn = lambda j: (j.posted_at or datetime.min.replace(tzinfo=None), j.id)
+        key_fn = lambda j: (j.posted_at or __import__("datetime").datetime.min.replace(tzinfo=None), j.id)
         reverse = False
     elif sort_by == "relevance":
         # Simple rule-based relevance: title match > company match > source_tags match > description match
-        def relevance_score(j: Job) -> tuple[int, int, int, int, str]:
+        def relevance_score(j: "Job") -> tuple:
             t = (j.title or "").lower()
             c = (j.company or "").lower()
             tags = " ".join((ts or "").lower() for ts in (j.source_tags or []))
@@ -252,7 +203,7 @@ def sort_jobs(
 
 
 def apply_job_filters(
-    jobs: list[Job],
+    jobs: list["Job"],
     *,
     source: str | None = None,
     category: str | None = None,
@@ -381,14 +332,21 @@ async def list_jobs(
     *Basic filtered list:*
     ```bash
     curl "http://localhost:8000/api/jobs?source=Jobicy&category=Full-stack Development&remote=true"
+    ```
 
     *Keyword search:*
     ```bash
     curl "http://localhost:8000/api/jobs?query=python%20django"
+    ```
 
     *Sorted results:*
     ```bash
     curl "http://localhost:8000/api/jobs?sort_by=newest&limit=10"
+    ```
+
+    **Combined filters:**
+    ```bash
+    curl "http://localhost:8000/api/jobs?source=RemoteOK&query=data&sort_by=relevance&limit=10"
     ```
 
     **Response example:**
@@ -423,7 +381,7 @@ async def list_jobs(
         "fetched_at": "2026-12-05T18::43:22+00:00",
         "stale": false,
         "duplicates_removed": 12
-    ```
+    }
     """
     store: JobStore = request.app.state.store
     snapshot = await store.get_snapshot(force=refresh)

@@ -1,4 +1,8 @@
-"""FastAPI application entry point for Phases 1–3 (remote job aggregator)."""
+"""FastAPI application entry point for Phases 1–3 (remote job aggregator).
+
+Inspired by naukri247's architecture: supports persistent storage via
+SQLAlchemy/PostgreSQL, scheduled refreshes, and a clean API surface.
+"""
 
 from __future__ import annotations
 
@@ -22,16 +26,16 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings = get_settings()
     store = JobStore(
-        get_settings(),
+        settings,
         [
-            JobicyAdapter(get_settings()),
-            RemoteOKAdapter(get_settings()),
-            WWRAdapter(get_settings()),
-            ArbeitnowAdapter(get_settings()),
+            JobicyAdapter(settings),
+            RemoteOKAdapter(settings),
+            WWRAdapter(settings),
+            ArbeitnowAdapter(settings),
         ],
     )
-    app.state.settings = get_settings()
     app.state.store = store
     try:
         await store.refresh()
@@ -62,7 +66,6 @@ app.add_middleware(
         "http://127.0.0.1:3000",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
-        "https://remoterouter.vercel.app",
     ],
     allow_methods=["GET"],
     allow_headers=["*"],

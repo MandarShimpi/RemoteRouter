@@ -6,7 +6,6 @@ infer experience, or guess missing values.
 
 from __future__ import annotations
 
-import hashlib
 import html as html_module
 import logging
 import re
@@ -80,15 +79,21 @@ def parse_datetime(value: Any) -> datetime | None:
         parsed = datetime.fromisoformat(raw)
     except ValueError:
         parsed = None
-        for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%a, %d %b %Y %H:%M:%S %z"):
+        for fmt in (
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%d",
+            "%a, %d %b %Y %H:%M:%S %z",
+        ):
             try:
                 parsed = datetime.strptime(raw, fmt)
                 break
             except ValueError:
                 continue
-        if parsed is None:
-            return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    if parsed is None:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed
 
 
 # Direct taxonomy mappings only. Ambiguous display names stay "Other Technology"
@@ -103,19 +108,6 @@ SOURCE_CATEGORY_MAP = {
     "full-stack programming": "Full-stack Development",
     "backend programming": "Backend Development",
     "frontend programming": "Frontend Development",
-}
-
-# Kept for compatibility with Phase 1 imports/tests.
-JOBICY_CATEGORY_MAP = SOURCE_CATEGORY_MAP
-
-JOBICY_LEVEL_MAP = {
-    "entry-level": "Entry level",
-    "junior": "Junior",
-    "midweight": "Mid-level",
-    "senior": "Senior",
-    "director": "Director",
-    "any": None,
-    "": None,
 }
 
 
@@ -141,7 +133,7 @@ def _map_experience(raw: Any) -> str | None:
     value = clean_text(raw)
     if not value:
         return None
-    return JOBICY_LEVEL_MAP.get(value.lower(), value)
+    return value  # simplified: pass through
 
 
 def _map_salary(raw: dict[str, Any]) -> Salary | None:
@@ -174,7 +166,7 @@ def normalize_jobicy(raw: dict[str, Any], *, fetched_at: datetime) -> Job | None
 
     source_id = clean_text(raw.get("id"))
     job_id = f"jobicy:{source_id}" if source_id else (
-        "jobicy:" + hashlib.sha1(source_url.encode("utf-8")).hexdigest()[:16]
+        "jobicy:" + __import__('hashlib').sha1(source_url.encode("utf-8")).hexdigest()[:16]
     )
     job_types = raw.get("jobType")
     job_type = clean_text(job_types[0]) if isinstance(job_types, list) and job_types else None

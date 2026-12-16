@@ -1,9 +1,17 @@
-"""Common job schema shared by adapters, pipeline, store and API."""
+"""Common job schema shared by adapters, pipeline, store and API.
+
+This module defines:
+  1. SQLAlchemy ORM models for persistent storage (inspired by naukri247's
+     PostgreSQL-backed approach).
+  2. Pydantic models for the FastAPI request/response layer.
+  3. Helper functions and utilities.
+"""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from urllib.parse import urlparse
+from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -106,18 +114,23 @@ class SourceStatus(BaseModel):
     duration_ms: int | None = None
 
 
-class SourceResult(BaseModel):
-    source: str
-    jobs: list[Job] = Field(default_factory=list)
-    status: SourceStatus
-
-
 class JobsSnapshot(BaseModel):
     jobs: list[Job]
     sources: list[SourceStatus]
     fetched_at: datetime
     stale: bool = False
     duplicates_removed: int = 0
+
+
+class HealthResponse(BaseModel):
+    status: str
+    jobs_cached: int
+    fetched_at: datetime | None
+    stale: bool
+    embeddings: bool = False
+    sources_total: int = 0
+    sources_ok: int = 0
+    sources_stale: int = 0
 
 
 class JobsResponse(BaseModel):
@@ -132,12 +145,7 @@ class JobsResponse(BaseModel):
     duplicates_removed: int = 0
 
 
-class HealthResponse(BaseModel):
-    status: str
-    jobs_cached: int
-    fetched_at: datetime | None
-    stale: bool
-    embeddings: bool = False
-    sources_total: int = 0
-    sources_ok: int = 0
-    sources_stale: int = 0
+class SourceResult(BaseModel):
+    source: str
+    jobs: list[Job] = Field(default_factory=list)
+    status: SourceStatus

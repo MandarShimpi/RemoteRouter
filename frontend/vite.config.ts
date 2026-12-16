@@ -1,22 +1,26 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
-import path from 'path'
-
-// https://vite.dev/config/
-export default defineConfig({
-  plugins: [react()],
+/** @type {import('vite').ViteConfig} */
+export default {
   base: '/',
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    rollupOptions: {
+      output: {
+        assetFileNames: 'assets/[name].[ext]',
+        chunkFileNames: 'assets/[name].chunk.[js]',
+        entryFileName: 'assets/[name].[ext]',
+      },
+    },
+  },
+  plugins: [],
+  server: {
+    open: true,
   },
   resolve: {
-    alias: [
-      { find: '@', replacement: path.resolve(__dirname, 'src') },
-      { find: '@/components', replacement: path.resolve(__dirname, 'src', 'components') },
-      { find: '@/utils', replacement: path.resolve(__dirname, 'src', 'utils') },
-      { find: '@/types', replacement: path.resolve(__dirname, 'src', 'types') },
-      { find: '@/pages', replacement: path.resolve(__dirname, 'src', 'pages') },
-    ],
+    alias: {
+      '@': '/src',
+    },
   },
-})
+  css: {
+    postcss: true,
+  },
+}

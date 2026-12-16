@@ -19,7 +19,6 @@ from app.pipeline.normalize import (
     html_to_text,
     is_expired,
     is_valid_http_url,
-    map_source_category,
     parse_datetime,
 )
 from app.pipeline.relevance import is_technology_relevant
@@ -46,6 +45,8 @@ class WWRAdapter:
             return None
 
         job_id = "wwr:" + hashlib.sha1(source_url.encode("utf-8")).hexdigest()[:16]
+        from app.pipeline.normalize import map_source_category
+
         return Job(
             id=job_id,
             source=self.name,
