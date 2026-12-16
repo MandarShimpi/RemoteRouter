@@ -1,11 +1,11 @@
-export const Faq = () => {
+﻿export const Faq = () => {
   const faq = [
-    { question: 'Where do these jobs come from?', answer: 'Four free public boards — Jobicy, RemoteOK, We Work Remotely and Arbeitnow. Nothing is scraped from LinkedIn, Indeed or Naukri.' },
-    { question: 'How often is the list refreshed?', answer: 'On every cold start and whenever you hit refresh. You can force a fresh fetch right from the job board.' },
-    { question: 'Do I apply on RemoteRouter?', answer: 'No. Each listing keeps its original apply link, so your application lands directly with the hiring team.' },
-    { question: 'What does "relevance" mean?', answer: 'We score how strongly a listing reads as a technology role using the title, description and tags — no black-box model, no paid API.' },
-    { question: 'How does deduplication work?', answer: 'The same role posted on two boards is folded into one card. The surviving listing keeps every original source and apply link.' },
-    { question: 'Is it free?', answer: 'Yes. Browse the full catalog with no account, no email capture, and no paywall.' },
+    { question: 'Where do these jobs come from?', answer: 'Four public boards: Jobicy, RemoteOK, We Work Remotely and Arbeitnow. Listings are read from their public feeds/APIs.' },
+    { question: 'How often is the list refreshed?', answer: 'On server start and when refresh is requested. The jobs page also shows when the feed was last updated.' },
+    { question: 'Do I apply on RemoteRouter?', answer: 'No. Each listing keeps its original apply/source link so you apply directly on the source site.' },
+    { question: 'What does "relevance" sorting mean?', answer: 'It’s a simple rule-based sort that favors query/tech-term matches in titles, tags, and descriptions. There’s no black-box model.' },
+    { question: 'How does deduplication work?', answer: 'When the same role appears on multiple boards, it’s merged into one card and the original source links are kept.' },
+    { question: 'Is it free?', answer: 'Yes. You can browse, filter, and open listings without an account.' },
   ]
 
   return (

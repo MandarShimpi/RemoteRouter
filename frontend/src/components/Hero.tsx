@@ -10,32 +10,27 @@
           <div data-rv>
             <p style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.16em', fontSize: 12, marginBottom: 18, padding: '8px 14px', border: '1px solid #1f3a2f', borderRadius: 999, background: 'rgba(52,211,153,0.06)' }}>
               <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#34d399', boxShadow: '0 0 0 4px rgba(52,211,153,0.12)' }} />
-              Remote job discovery, simplified
+              Remote tech jobs, aggregated
             </p>
             <h1 style={{ fontSize: 'clamp(36px, 6vw, 68px)', lineHeight: 0.98, margin: '0 0 20px', fontWeight: 800, letterSpacing: '-0.04em', maxWidth: 760 }}>
-              Every remote tech job,{' '}
-              <span style={{ color: '#34d399' }}>routed to one place.</span>
+              Remote tech jobs,{' '}
+              <span style={{ color: '#34d399' }}>in one feed.</span>
             </h1>
             <p style={{ color: '#9ca3af', fontSize: 18, lineHeight: 1.8, maxWidth: 620, margin: '0 0 28px' }}>
-              We pull fresh openings from four public boards, dedupe the noise, and rank what matters — so you can spend time applying, not tab-hopping.
+              RemoteRouter pulls public listings from Jobicy, RemoteOK, We Work Remotely and Arbeitnow, removes duplicates, and gives you one searchable board with direct apply links.
             </p>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <a href="/jobs" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, padding: '0 22px', borderRadius: 999, background: '#34d399', color: '#052e1a', fontWeight: 700, textDecoration: 'none' }}>
-                Explore jobs →
+                Browse jobs
               </a>
               <a href="/#how" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, padding: '0 22px', borderRadius: 999, border: '1px solid #294235', color: '#edf6ef', textDecoration: 'none', background: 'rgba(255,255,255,0.02)' }}>
-                See the route
+                How it works
               </a>
             </div>
             <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', marginTop: 28, color: '#86a094', fontSize: 14 }}>
-              <span>✓ No sign-up</span>
-              <span>✓ No paywall</span>
-              <span>✓ Direct apply links</span>
-            </div>
-
-            <div style={{ marginTop: 36, display: 'flex', alignItems: 'center', gap: 12, color: '#5f7a6d', fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase' }}>
-              <span style={{ width: 1, height: 28, background: 'linear-gradient(to bottom, #34d399, transparent)' }} />
-              <span>Scroll to explore</span>
+              <span>No account</span>
+              <span>Public sources</span>
+              <span>Direct apply links</span>
             </div>
           </div>
 
@@ -52,7 +47,7 @@ function HeroFolder() {
   return (
     <div
       className="rr-folder-scene"
-      aria-label="Interactive 3D folder showing remote job cards"
+      aria-label="Illustration of job listings collected into one folder"
       role="img"
       tabIndex={0}
       onMouseMove={(e) => {
@@ -114,7 +109,6 @@ function HeroFolder() {
           transform: rotateX(20deg) rotateY(-10deg) translateY(-10px);
         }
 
-        /* back plate */
         .rr-folder-back {
           position: absolute;
           inset: 0;
@@ -129,7 +123,7 @@ function HeroFolder() {
           position: absolute;
           top: -22px;
           left: 18px;
-          width: 120px;
+          width: 130px;
           height: 28px;
           background: linear-gradient(180deg, #1e4535 0%, #163126 100%);
           border: 1px solid #2a5a44;
@@ -147,7 +141,6 @@ function HeroFolder() {
         }
         .rr-folder-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,0.12); }
 
-        /* cards inside */
         .rr-cards {
           position: absolute;
           left: 18px;
@@ -220,7 +213,6 @@ function HeroFolder() {
           opacity: 1;
         }
 
-        /* front plate */
         .rr-folder-front {
           position: absolute;
           left: -2px; right: -2px; bottom: -2px;
@@ -252,36 +244,11 @@ function HeroFolder() {
           transform: translateZ(70px) rotateX(-32deg) translateY(14px);
           box-shadow: 0 24px 40px rgba(0,0,0,0.35), inset 0 1px 0 rgba(163,230,53,0.18);
         }
-        .rr-folder-label {
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-        }
-        .rr-folder-label strong {
-          font-size: 22px;
-          font-weight: 800;
-          color: #edf6ef;
-          letter-spacing: -0.02em;
-        }
-        .rr-folder-label span {
-          font-size: 11px;
-          color: #86a094;
-          font-family: "DM Mono", ui-monospace, monospace;
-          letter-spacing: 0.06em;
-          text-transform: uppercase;
-        }
-        .rr-folder-badge {
-          width: 44px; height: 44px;
-          border-radius: 12px;
-          background: rgba(52,211,153,0.12);
-          border: 1px solid rgba(52,211,153,0.24);
-          display: grid;
-          place-items: center;
-          color: #34d399;
-          flex: none;
-        }
+        .rr-folder-label { display: flex; flex-direction: column; gap: 4px; }
+        .rr-folder-label strong { font-size: 22px; font-weight: 800; color: #edf6ef; letter-spacing: -0.02em; }
+        .rr-folder-label span { font-size: 11px; color: #86a094; font-family: "DM Mono", ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase; }
+        .rr-folder-badge { width: 44px; height: 44px; border-radius: 12px; background: rgba(52,211,153,0.12); border: 1px solid rgba(52,211,153,0.24); display: grid; place-items: center; color: #34d399; flex: none; }
 
-        /* floating mini file chips */
         .rr-float-file {
           position: absolute;
           border-radius: 8px;
@@ -302,19 +269,7 @@ function HeroFolder() {
         .rr-folder-scene:hover .rr-float-file.f1, .rr-folder-scene:active .rr-float-file.f1, .rr-folder-scene:focus-within .rr-float-file.f1 { transform: translateY(-10px) rotate(6deg); opacity: 1; transition-delay: .12s; }
         .rr-folder-scene:hover .rr-float-file.f2, .rr-folder-scene:active .rr-float-file.f2, .rr-folder-scene:focus-within .rr-float-file.f2 { transform: translateY(0px) rotate(-5deg); opacity: 1; transition-delay: .2s; }
 
-        .rr-folder-hint {
-          position: absolute;
-          bottom: 0;
-          left: 50%;
-          transform: translateX(-50%);
-          font-size: 11px;
-          color: #5f7a6d;
-          font-family: "DM Mono", ui-monospace, monospace;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          white-space: nowrap;
-          transition: opacity .3s ease;
-        }
+        .rr-folder-hint { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); font-size: 11px; color: #5f7a6d; font-family: "DM Mono", ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; transition: opacity .3s ease; }
         .rr-folder-scene:hover .rr-folder-hint, .rr-folder-scene:active .rr-folder-hint, .rr-folder-scene:focus-within .rr-folder-hint { opacity: 0; }
 
         @media (max-width: 520px) {
@@ -326,38 +281,38 @@ function HeroFolder() {
       `}</style>
 
       <div className="rr-folder-glow" />
-      <div className="rr-float-file f1"><b>resume.pdf</b> · matched</div>
-      <div className="rr-float-file f2"><b>4 sources</b> · synced</div>
+      <div className="rr-float-file f1"><b>4 sources</b> · connected</div>
+      <div className="rr-float-file f2"><b>Deduped</b> · one board</div>
 
       <div className="rr-folder">
         <div className="rr-folder-back">
-          <div className="rr-folder-tab"><span className="rr-folder-tab-dot" />Remote Roles</div>
+          <div className="rr-folder-tab"><span className="rr-folder-tab-dot" />Job feed</div>
           <div className="rr-cards">
             <div className="rr-job-card c1">
-              <span className="jc-pill">94% match</span>
-              <div className="jc-source"><i />RemoteOK</div>
-              <div className="jc-title">Senior Frontend Engineer</div>
-              <div className="jc-meta">Vercel · Worldwide · Full-time</div>
+              <span className="jc-pill">RemoteOK</span>
+              <div className="jc-source"><i />Source</div>
+              <div className="jc-title">Frontend Engineer</div>
+              <div className="jc-meta">Remote · Full-time</div>
             </div>
             <div className="rr-job-card c2">
-              <span className="jc-pill" style={{ background: 'rgba(163,230,53,0.1)', borderColor: 'rgba(163,230,53,0.22)', color: '#d9f99d' }}>New</span>
-              <div className="jc-source"><i />Jobicy</div>
-              <div className="jc-title">Full Stack Developer</div>
-              <div className="jc-meta">Stripe · Remote Europe</div>
+              <span className="jc-pill">Jobicy</span>
+              <div className="jc-source"><i />Source</div>
+              <div className="jc-title">Backend Developer</div>
+              <div className="jc-meta">Worldwide · Contract</div>
             </div>
             <div className="rr-job-card c3">
-              <span className="jc-pill">Apply ↗</span>
-              <div className="jc-source"><i />We Work Remotely</div>
+              <span className="jc-pill">WWR</span>
+              <div className="jc-source"><i />Source</div>
               <div className="jc-title">Product Designer</div>
-              <div className="jc-meta">Linear · Anywhere</div>
+              <div className="jc-meta">Remote · Full-time</div>
             </div>
           </div>
         </div>
 
         <div className="rr-folder-front">
           <div className="rr-folder-label">
-            <strong>Job Matches</strong>
-            <span>routed to you</span>
+            <strong>Remote roles</strong>
+            <span>one board</span>
           </div>
           <div className="rr-folder-badge" aria-hidden="true">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
@@ -373,4 +328,3 @@ function HeroFolder() {
     </div>
   )
 }
-
