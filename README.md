@@ -442,3 +442,6 @@ Set `VITE_API_URL` (see `frontend/.env.example`) to point the frontend at your A
 - `remoterouter-web` (Vite static frontend, SPA rewrite to `index.html`)
 
 Set `VITE_API_URL` on the frontend service to your deployed API URL, e.g. `https://<your-api>.onrender.com/api`.
+
+Maintained by [Mandar Shimpi](https://github.com/MandarShimpi).
+
